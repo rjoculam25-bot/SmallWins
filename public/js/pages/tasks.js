@@ -97,10 +97,10 @@ const PageTasks = (() => {
       </div>
 
       ${recurringPanel(recurring)}
-      ${!tasks.length ? `<button class="btn btn-ghost btn-block" id="copy-yesterday" type="button" style="margin-bottom:14px">Copy yesterday's tasks</button>` : ''}
+      ${!tasks.length && date >= DateUtil.today() ? `<button class="btn btn-ghost btn-block" id="copy-yesterday" type="button" style="margin-bottom:14px">Copy yesterday's tasks</button>` : ''}
       ${!tasks.length ? '<p class="empty-state day-empty">Nothing planned yet. Pick a card to add your first task.</p>' : ''}
-      ${periodPanel('AM', 'Morning focus', am, 'var(--tasks)', taskSuggestions)}
-      ${periodPanel('PM', 'Afternoon / evening', pm, 'var(--agenda)', taskSuggestions)}
+      ${periodPanel('AM', 'Morning focus', am, 'var(--tasks)', taskSuggestions, isTaskPeriodAvailable(date, 'AM'))}
+      ${periodPanel('PM', 'Afternoon / evening', pm, 'var(--agenda)', taskSuggestions, isTaskPeriodAvailable(date, 'PM'))}
     `;
   }
 
@@ -124,6 +124,16 @@ const PageTasks = (() => {
     return (TASK_AREAS.find(([value]) => value === area) || TASK_AREAS[0])[1];
   }
 
+  function currentTaskPeriods(date) {
+    if (date < DateUtil.today()) return [];
+    if (date > DateUtil.today()) return ['AM', 'PM'];
+    return new Date().getHours() < 12 ? ['AM', 'PM'] : ['PM'];
+  }
+
+  function isTaskPeriodAvailable(date, period) {
+    return currentTaskPeriods(date).includes(period);
+  }
+
   function formatTaskTime(value) {
     if (!value) return 'Any time';
     const [h, m] = String(value).slice(0, 5).split(':').map(Number);
@@ -131,7 +141,7 @@ const PageTasks = (() => {
     return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
   }
 
-  function periodPanel(period, title, list, accent, suggestions) {
+  function periodPanel(period, title, list, accent, suggestions, available = true) {
     const done = list.filter((t) => t.done).length;
     const percent = list.length ? Math.round((done / list.length) * 100) : 0;
     return `
@@ -142,7 +152,7 @@ const PageTasks = (() => {
         </div>
         <div class="mini-progress-track"><div class="mini-progress-fill" style="width:${percent}%; background:${accent}"></div></div>
         ${list.length ? list.map((t) => taskRow(t)).join('') : '<p class="empty-state">Nothing planned here yet. Add a task if it would make your day easier.</p>'}
-        <button type="button" class="btn btn-primary btn-sm" data-open-task="${period}">Add ${period === 'AM' ? 'morning' : 'evening'} task</button>
+        ${available ? `<button type="button" class="btn btn-primary btn-sm" data-open-task="${period}">Add ${period === 'AM' ? 'morning' : 'evening'} task</button>` : `<p class="meta task-period-closed">${period === 'AM' ? 'Morning has passed for this date.' : 'This date is in the past; new tasks cannot be added.'}</p>`}
         <form class="add-form" data-add="${period}" hidden>
           <section data-form-step>
             <label for="task-title-${period}">What would you like to do?</label>
@@ -319,9 +329,13 @@ const PageTasks = (() => {
     el.querySelectorAll('[data-add]').forEach((form) => {
       let formDialog;
       const openButton = el.querySelector(`[data-open-task="${form.dataset.add}"]`);
-      openButton.addEventListener('click', () => {
-        formDialog = UI.showForm(form, `${form.dataset.add === 'AM' ? 'Morning' : 'Afternoon / evening'} task`);
-      });
+      if (openButton) {
+        openButton.addEventListener('click', () => {
+          formDialog = UI.showForm(form, `${form.dataset.add === 'AM' ? 'Morning' : 'Afternoon / evening'} task`);
+        });
+      } else {
+        form.hidden = true;
+      }
       form.querySelectorAll('[data-task-time]').forEach((chip) => {
         chip.addEventListener('click', () => {
           form.querySelector('.task-scheduled-time').value = chip.dataset.value;

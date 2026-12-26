@@ -19,6 +19,9 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ error: 'A title, a period (AM/PM) and at least one weekday are required.' });
   }
   const pts = Math.min(100, Math.max(1, Number(points) || 10));
+  if (start_date && /^\d{4}-\d{2}-\d{2}$/.test(start_date) && start_date < todayKey()) {
+    return res.status(400).json({ error: 'Repeating tasks cannot start on a previous day.' });
+  }
   if (scheduled_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(scheduled_time)) {
     return res.status(400).json({ error: 'Choose a valid task time in HH:MM format.' });
   }

@@ -515,6 +515,10 @@ function renderProfileAvatar(user = Api.getUser()) {
   }
 }
 window.renderProfileAvatar = renderProfileAvatar;
+window.addEventListener('selfup:profile-updated', (event) => {
+  const profile = event.detail && event.detail.profile;
+  if (profile) renderProfileAvatar(profile);
+});
 
 // ---------------- XP pill ----------------
 async function refreshXp() {

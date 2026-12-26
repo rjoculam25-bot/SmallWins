@@ -429,8 +429,17 @@ const UI = (() => {
 
   // ---- Quick add (floating + button): pick a card, then answer step by step ----
   function quickAdd() {
+    const availableTaskPeriods = () => {
+      if (AppState.date < DateUtil.today()) return [];
+      if (AppState.date > DateUtil.today()) return ['AM', 'PM'];
+      return new Date().getHours() < 12 ? ['AM', 'PM'] : ['PM'];
+    };
+    const taskPeriod = availableTaskPeriods()[0];
+    const taskChoice = taskPeriod
+      ? ['circle-check', taskPeriod === 'AM' ? 'Morning task' : 'Evening task', '/tasks', `[data-open-task="${taskPeriod}"]`]
+      : null;
     const choices = [
-      ['circle-check', 'Task', '/tasks', `[data-open-task="${new Date().getHours() < 12 ? 'AM' : 'PM'}"]`],
+      ...(taskChoice ? [taskChoice] : []),
       ['wallet', 'Money', '/money', '[data-open-transaction]'],
       ['activity', 'Activity', '/body', '[data-open-workout]', () => PageBody.setTab('workouts')],
       ['utensils', 'Meal', '/body', '[data-open-meal]', () => PageBody.setTab('diet')],
@@ -444,7 +453,9 @@ const UI = (() => {
       </div>
       <div class="modal-actions"><button type="button" class="btn btn-ghost" data-cancel>Cancel</button></div>`, 'quick-add-modal', null, (dialog) => {
       dialog.querySelectorAll('[data-add-kind]').forEach((button) => button.addEventListener('click', () => {
-        const [, , path, selector, before] = choices[Number(button.dataset.addKind)];
+        const choice = choices[Number(button.dataset.addKind)];
+        if (!choice) return;
+        const [, , path, selector, before] = choice;
         dialog.closest('.modal-backdrop')._done(true);
         Cards.goAndPress(path, selector, before);
       }));

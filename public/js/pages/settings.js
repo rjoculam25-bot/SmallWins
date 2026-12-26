@@ -705,6 +705,7 @@ const PageSettings = (() => {
         const user = Api.getUser();
         Api.setSession(Api.getToken(), { ...user, ...updated });
         if (window.renderProfileAvatar) window.renderProfileAvatar(updated);
+        window.dispatchEvent(new CustomEvent('selfup:profile-updated', { detail: { profile: updated } }));
         pendingAvatar = undefined;
         removePictureButton.classList.remove('hidden');
         pictureSaved.textContent = 'Profile picture saved.';
@@ -723,6 +724,7 @@ const PageSettings = (() => {
         const user = Api.getUser();
         Api.setSession(Api.getToken(), { ...user, ...updated });
         if (window.renderProfileAvatar) window.renderProfileAvatar(updated);
+        window.dispatchEvent(new CustomEvent('selfup:profile-updated', { detail: { profile: updated } }));
         pendingAvatar = undefined;
         savePictureButton.disabled = true;
         pictureImage.removeAttribute('src');
@@ -753,6 +755,7 @@ const PageSettings = (() => {
         const user = Api.getUser();
         Api.setSession(Api.getToken(), { ...user, ...updated });
         if (window.renderProfileAvatar) window.renderProfileAvatar(updated);
+        window.dispatchEvent(new CustomEvent('selfup:profile-updated', { detail: { profile: updated } }));
         savedEl.textContent = 'Saved.';
         setTimeout(() => { savedEl.textContent = ''; }, 2500);
       } catch (err) {

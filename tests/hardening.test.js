@@ -180,6 +180,23 @@ test('tasks support convenient optional exact times', () => {
   assert.match(migration, /scheduled_time TIME/);
 });
 
+test('tasks are blocked on past dates and morning tasks close after noon', () => {
+  const tasksRoute = fs.readFileSync(path.join(__dirname, '..', 'routes', 'tasks.js'), 'utf8');
+  const tasksPage = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'tasks.js'), 'utf8');
+  assert.match(tasksRoute, /previous day/i);
+  assert.match(tasksRoute, /Morning tasks are no longer available/);
+  assert.match(tasksPage, /currentTaskPeriods/);
+  assert.match(tasksPage, /date < DateUtil\.today/);
+});
+
+test('profile picture changes propagate to the app header', () => {
+  const settings = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'settings.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+  assert.match(settings, /selfup:profile-updated/);
+  assert.match(app, /selfup:profile-updated/);
+  assert.match(app, /renderProfileAvatar/);
+});
+
 test('the app manifest supports installed standalone and fallback display modes', () => {
   const publicDir = path.join(__dirname, '..', 'public');
   const manifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'manifest.json'), 'utf8'));
