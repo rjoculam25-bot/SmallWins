@@ -159,6 +159,14 @@ test('the install banner uses theme-aware text and surface colors', () => {
   assert.match(css, /\.install-banner \.install-text\s*\{[^}]*color:\s*var\(--text\)/s);
 });
 
+test('Settings offers explicit offline-copy preparation and app installation controls', () => {
+  const settings = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'settings.js'), 'utf8');
+  assert.match(settings, /id="prepare-offline-copy"/);
+  assert.match(settings, /id="install-small-wins"/);
+  assert.match(settings, /Api\.refreshLocalCopy/);
+  assert.match(settings, /Install\.canInstall|Install\.isStandalone/);
+});
+
 test('the app exposes a consistent installable PWA manifest', () => {
   const publicDir = path.join(__dirname, '..', 'public');
   const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');

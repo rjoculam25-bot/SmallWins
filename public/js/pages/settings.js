@@ -58,7 +58,12 @@ const PageSettings = (() => {
         <p><strong>Local Windows app:</strong> uses a separate database on this computer and works without internet while the app and database are running. It does not automatically sync with your hosted account or phone.</p>
         <p><strong>Android:</strong> open this page in Chrome, tap <strong>⋮</strong>, then <strong>Install app</strong> or <strong>Add to Home screen</strong>.</p>
         <p><strong>iPhone or iPad:</strong> open this page in Safari, tap <strong>Share</strong>, choose <strong>Add to Home Screen</strong>, then tap <strong>Add</strong>.</p>
-        <p class="meta">Sign in and open the pages you need while online to save their data on this device. Simple item deletes can queue too; imports, bill payments, savings actions, and account actions need a connection.</p>
+        <p class="meta">Prepare the complete account copy once while connected. Changes made offline will queue and sync automatically when the connection returns. Imports, bill payments, savings actions, and account actions need a connection.</p>
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="prepare-offline-copy">Prepare offline copy</button>
+          <button type="button" class="btn" id="install-small-wins">Install app</button>
+        </div>
+        <p class="rating-sub" id="offline-copy-status" aria-live="polite"></p>
         <p class="rating-sub" id="settings-last-sync">${Api.lastSyncTime()
           ? `Last successful account connection on this device: ${escapeHtml(new Date(Api.lastSyncTime()).toLocaleString())}.`
           : 'This device has not yet connected to your hosted account.'}</p>
@@ -319,6 +324,52 @@ const PageSettings = (() => {
   }
 
   function wire(el, settings) {
+    const offlineStatus = el.querySelector('#offline-copy-status');
+    const prepareOfflineButton = el.querySelector('#prepare-offline-copy');
+    if (prepareOfflineButton) {
+      prepareOfflineButton.addEventListener('click', async () => {
+        prepareOfflineButton.disabled = true;
+        prepareOfflineButton.textContent = 'Preparing…';
+        offlineStatus.textContent = 'Downloading and saving this account for offline use…';
+        try {
+          const result = await Api.refreshLocalCopy();
+          if (result.synced) {
+            offlineStatus.textContent = `Offline copy ready. Saved ${new Date(result.savedAt).toLocaleString()}.`;
+            const lastSync = el.querySelector('#settings-last-sync');
+            if (lastSync) lastSync.textContent = `Last successful account connection on this device: ${new Date(Api.lastSyncTime()).toLocaleString()}.`;
+          } else if (result.offline) {
+            offlineStatus.textContent = 'You are offline. Connect once, then prepare the copy.';
+          } else {
+            offlineStatus.textContent = 'The account copy could not be refreshed. Try again while connected.';
+          }
+        } catch (error) {
+          offlineStatus.textContent = error.message || 'Could not prepare the offline copy.';
+        } finally {
+          prepareOfflineButton.disabled = false;
+          prepareOfflineButton.textContent = 'Prepare offline copy';
+        }
+      });
+    }
+
+    const installButton = el.querySelector('#install-small-wins');
+    if (installButton) {
+      if (typeof Install !== 'undefined' && Install.isStandalone()) {
+        installButton.disabled = true;
+        installButton.textContent = 'App installed';
+      }
+      installButton.addEventListener('click', async () => {
+        if (typeof Install !== 'undefined' && Install.canInstall()) {
+          await Install.prompt();
+          return;
+        }
+        if (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)) {
+          UI.alert('In Safari, tap Share, then Add to Home Screen.');
+        } else {
+          UI.alert('Open this site in Chrome or Edge, then choose Install app or Add to Home screen from the browser menu.');
+        }
+      });
+    }
+
     const pushToggle = el.querySelector('#push-toggle');
     if (pushToggle) {
       pushToggle.addEventListener('click', async () => {
