@@ -13,15 +13,20 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { title, period, points, weekdays, start_date, area = 'personal' } = req.body;
+  const { title, period, points, weekdays, start_date, area = 'personal', scheduled_time } = req.body;
   const days = Array.isArray(weekdays) ? [...new Set(weekdays.map(Number))].filter((d) => d >= 0 && d <= 6) : [0, 1, 2, 3, 4, 5, 6];
   if (!title || !String(title).trim() || !['AM', 'PM'].includes(period) || !days.length || !TASK_AREAS.has(area)) {
     return res.status(400).json({ error: 'A title, a period (AM/PM) and at least one weekday are required.' });
   }
   const pts = Math.min(100, Math.max(1, Number(points) || 10));
+  if (scheduled_time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(scheduled_time)) {
+    return res.status(400).json({ error: 'Choose a valid task time in HH:MM format.' });
+  }
   const r = await pool.query(
-    'INSERT INTO recurring_tasks (user_id, title, period, points, weekdays, start_date, area) VALUES ($1,$2,$3,$4,$5,COALESCE($6::date, $7::date),$8) RETURNING *',
-    [req.userId, String(title).trim().slice(0, 140), period, pts, days, start_date || null, todayKey(), area]
+    `INSERT INTO recurring_tasks (user_id, title, period, points, weekdays, start_date, area, scheduled_time)
+     VALUES ($1,$2,$3,$4,$5,COALESCE($6::date, $7::date),$8,$9::time)
+     RETURNING *, to_char(scheduled_time, 'HH24:MI') AS scheduled_time`,
+    [req.userId, String(title).trim().slice(0, 140), period, pts, days, start_date || null, todayKey(), area, scheduled_time || null]
   );
   res.status(201).json(r.rows[0]);
 });

@@ -167,6 +167,19 @@ test('Settings offers explicit offline-copy preparation and app installation con
   assert.match(settings, /Install\.canInstall|Install\.isStandalone/);
 });
 
+test('tasks support convenient optional exact times', () => {
+  const tasksPage = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'tasks.js'), 'utf8');
+  const tasksRoute = fs.readFileSync(path.join(__dirname, '..', 'routes', 'tasks.js'), 'utf8');
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'migrations', '019_task_times.sql'), 'utf8');
+  assert.match(tasksPage, /task-scheduled-time/);
+  assert.match(tasksPage, /Any time/);
+  assert.match(tasksPage, /data-task-time/);
+  assert.match(tasksPage, /data-edit-time/);
+  assert.match(tasksRoute, /scheduled_time/);
+  assert.match(migration, /ALTER TABLE tasks/);
+  assert.match(migration, /scheduled_time TIME/);
+});
+
 test('the app manifest supports installed standalone and fallback display modes', () => {
   const publicDir = path.join(__dirname, '..', 'public');
   const manifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'manifest.json'), 'utf8'));

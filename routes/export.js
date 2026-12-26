@@ -17,7 +17,8 @@ router.get('/', async (req, res) => {
   const q = (sql) => pool.query(sql, [userId]).then((r) => r.rows);
   const [user, tasks, expenses, budgets, monthlyAllowances, recurringBills, billOccurrences, savingsFunds, savingsEntries, recovery, workouts, diet, schedule, goals, reflections, weeklyPlans, focusCheckins, scoringPreferences, templates, milestones, recurringTasks] = await Promise.all([
     pool.query('SELECT id, name, username, email, avatar_data AS avatar, created_at FROM users WHERE id = $1', [userId]),
-    q(`SELECT to_char(task_date, 'YYYY-MM-DD') AS task_date, period, title, area, done, points
+    q(`SELECT to_char(task_date, 'YYYY-MM-DD') AS task_date, period, title, area, done, points,
+              to_char(scheduled_time, 'HH24:MI') AS scheduled_time
          FROM tasks WHERE user_id = $1 ORDER BY task_date, period, id`),
     q(`SELECT to_char(e.expense_date, 'YYYY-MM-DD') AS expense_date, e.title, e.category, e.scope, e.amount, e.kind,
               b.export_key::text AS bill_key, to_char(e.bill_month, 'YYYY-MM-DD') AS bill_month
@@ -62,7 +63,8 @@ router.get('/', async (req, res) => {
          FROM scoring_preferences WHERE user_id = $1`),
     q(`SELECT name, kind, items FROM routine_templates WHERE user_id = $1 ORDER BY id`),
     q(`SELECT milestone_key, label, achieved_at FROM achievement_milestones WHERE user_id = $1 ORDER BY achieved_at`),
-    q(`SELECT title, period, points, weekdays, area, to_char(start_date, 'YYYY-MM-DD') AS start_date
+    q(`SELECT title, period, points, weekdays, area, to_char(start_date, 'YYYY-MM-DD') AS start_date,
+              to_char(scheduled_time, 'HH24:MI') AS scheduled_time
          FROM recurring_tasks WHERE user_id = $1 ORDER BY id`),
   ]);
 
@@ -221,10 +223,12 @@ const IMPORTERS = [
       const date = asDate(r.task_date), title = asStr(r.title, 140);
       if (!date || !title || !['AM', 'PM'].includes(r.period)) return null;
       const area = ['personal', 'work', 'business', 'health', 'learning', 'home'].includes(r.area) ? r.area : 'personal';
-      return [date, r.period, title, area, Boolean(r.done), asInt(r.points, 10)];
+      const time = r.scheduled_time == null ? null : String(r.scheduled_time);
+      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+      return [date, r.period, title, area, Boolean(r.done), asInt(r.points, 10), time];
     },
-    sql: `INSERT INTO tasks (user_id, task_date, period, title, area, done, points)
-          SELECT $1::int, $2::date, $3::text, $4::text, $5::text, $6::boolean, $7::int
+    sql: `INSERT INTO tasks (user_id, task_date, period, title, area, done, points, scheduled_time)
+          SELECT $1::int, $2::date, $3::text, $4::text, $5::text, $6::boolean, $7::int, $8::time
           WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE user_id = $1 AND task_date = $2::date AND period = $3::text AND title = $4::text AND area = $5::text)`,
   },
   {
@@ -235,14 +239,17 @@ const IMPORTERS = [
       const weekdays = Array.isArray(r.weekdays) ? [...new Set(r.weekdays.map(Number))] : null;
       if (!title || !['AM', 'PM'].includes(r.period) || !startDate ||
           !weekdays || !weekdays.length || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) return null;
-      return [title, r.period, asInt(r.points, 10), weekdays, startDate, area];
+      const time = r.scheduled_time == null ? null : String(r.scheduled_time);
+      if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return null;
+      return [title, r.period, asInt(r.points, 10), weekdays, startDate, area, time];
     },
-    sql: `INSERT INTO recurring_tasks (user_id, title, period, points, weekdays, start_date, area)
-          SELECT $1::int, $2::text, $3::text, $4::int, $5::integer[], $6::date, $7::text
+    sql: `INSERT INTO recurring_tasks (user_id, title, period, points, weekdays, start_date, area, scheduled_time)
+          SELECT $1::int, $2::text, $3::text, $4::int, $5::integer[], $6::date, $7::text, $8::time
           WHERE NOT EXISTS (
             SELECT 1 FROM recurring_tasks
              WHERE user_id = $1 AND title = $2::text AND period = $3::text
                AND weekdays = $5::integer[] AND start_date = $6::date AND area = $7::text
+               AND scheduled_time IS NOT DISTINCT FROM $8::time
           )`,
   },
   {
@@ -451,11 +458,12 @@ const PREVIEW_QUERIES = {
     SELECT 1 FROM bill_occurrences o JOIN recurring_bills b ON b.id=o.bill_id
      WHERE o.user_id=$1 AND b.export_key=$2::uuid AND o.bill_month=$3::date
   ) AS already_exists`,
-  tasks: `SELECT EXISTS (SELECT 1 FROM tasks WHERE user_id=$1 AND task_date=$2::date AND period=$3::text AND title=$4::text AND area=$5::text) AS already_exists`,
+  tasks: `SELECT EXISTS (SELECT 1 FROM tasks WHERE user_id=$1 AND task_date=$2::date AND period=$3::text AND title=$4::text AND area=$5::text AND scheduled_time IS NOT DISTINCT FROM $6::time) AS already_exists`,
   recurring_tasks: `SELECT EXISTS (
     SELECT 1 FROM recurring_tasks
      WHERE user_id=$1 AND title=$2::text AND period=$3::text AND points=$4::int
        AND weekdays=$5::integer[] AND start_date=$6::date AND area=$7::text
+       AND scheduled_time IS NOT DISTINCT FROM $8::time
   ) AS already_exists`,
   expenses: `SELECT EXISTS (
     SELECT 1 FROM expenses

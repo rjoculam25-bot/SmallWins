@@ -190,6 +190,19 @@ test('dashboard shows daily priorities and prioritizes every upcoming event', as
   await expect(page.locator('#schedule-date')).toHaveValue(nearDate);
 });
 
+test('tasks can be assigned an exact convenient time and show it on the list', async ({ page, context }) => {
+  await signUpFresh(page, context, 'task-time');
+  await page.locator('.desktop-sidebar a[data-route="/tasks"]').click();
+  await openCard(page, 'am');
+  const form = page.locator('form[data-add="AM"]');
+  await form.locator('input[type="text"]').fill('Task at 9 AM');
+  await nextStep(page);
+  await form.locator('.task-scheduled-time').fill('09:00');
+  await nextStep(page);
+  await form.getByRole('button', { name: 'Add task' }).click();
+  await expect(page.locator('.list-item').filter({ hasText: 'Task at 9 AM' })).toContainText('9:00 AM');
+});
+
 test('quick add clearly labels task and expense fields and saves them', async ({ page }) => {
   const suffix = crypto.randomUUID();
   const email = `quick-add-${suffix}@example.test`;

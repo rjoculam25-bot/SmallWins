@@ -27,7 +27,7 @@ async function prepare() {
   });
   try {
     await pool.query('DROP SCHEMA IF EXISTS public CASCADE');
-    await pool.query('CREATE SCHEMA public');
+    await pool.query('CREATE SCHEMA IF NOT EXISTS public');
   } finally {
     await pool.end();
   }

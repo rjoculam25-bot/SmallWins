@@ -66,10 +66,10 @@ async function insertRoutineItem(client, userId, date, kind, item) {
   let query;
   let values;
   if (kind === 'tasks') {
-    query = `INSERT INTO tasks (user_id, task_date, period, title, points, area)
-             SELECT $1, $2, $3, $4, COALESCE($5, 10), COALESCE($6, 'personal')
+    query = `INSERT INTO tasks (user_id, task_date, period, title, points, area, scheduled_time)
+             SELECT $1, $2, $3, $4, COALESCE($5, 10), COALESCE($6, 'personal'), $7::time
              WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE user_id=$1 AND task_date=$2 AND period=$3 AND title=$4 AND area=COALESCE($6, 'personal'))`;
-    values = [userId, date, item.period, item.title.trim().slice(0, 140), item.points, item.area || 'personal'];
+    values = [userId, date, item.period, item.title.trim().slice(0, 140), item.points, item.area || 'personal', item.scheduled_time || null];
   } else if (kind === 'workouts') {
     const duration = Number(item.duration_minutes || 0);
     query = `INSERT INTO workouts (user_id, workout_date, activity_type, duration_minutes, notes, training_split, distance_km, steps, exercises, points)

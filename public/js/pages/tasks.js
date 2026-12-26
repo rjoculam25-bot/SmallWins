@@ -113,7 +113,7 @@ const PageTasks = (() => {
   function recurringPanel(list) {
     if (!list.length) return '';
     return `<div class="panel routine-panel repeat-panel"><div class="panel-title"><h3>Repeating tasks</h3><span class="count">${list.length} active</span></div>
-      ${list.map((r) => `<div class="list-item"><span class="repeat-ico" aria-hidden="true">↻</span><div class="grow"><div class="title">${escapeHtml(r.title)}</div><div class="meta">${repeatLabel(r.weekdays)} · ${r.period === 'AM' ? 'Morning' : 'Afternoon / evening'} · ${taskAreaLabel(r.area)}</div></div><span class="pts-chip">+${r.points}</span><button class="icon-x" data-del-recurring="${r.id}" aria-label="Stop repeating">✕</button></div>`).join('')}</div>`;
+      ${list.map((r) => `<div class="list-item"><span class="repeat-ico" aria-hidden="true">↻</span><div class="grow"><div class="title">${escapeHtml(r.title)}</div><div class="meta">${repeatLabel(r.weekdays)} · ${r.period === 'AM' ? 'Morning' : 'Afternoon / evening'} · ${taskAreaLabel(r.area)} · ${formatTaskTime(r.scheduled_time)}</div></div><span class="pts-chip">+${r.points}</span><button class="icon-x" data-del-recurring="${r.id}" aria-label="Stop repeating">✕</button></div>`).join('')}</div>`;
   }
 
   const TASK_AREAS = [
@@ -122,6 +122,13 @@ const PageTasks = (() => {
   ];
   function taskAreaLabel(area) {
     return (TASK_AREAS.find(([value]) => value === area) || TASK_AREAS[0])[1];
+  }
+
+  function formatTaskTime(value) {
+    if (!value) return 'Any time';
+    const [h, m] = String(value).slice(0, 5).split(':').map(Number);
+    const suffix = h >= 12 ? 'PM' : 'AM';
+    return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
   }
 
   function periodPanel(period, title, list, accent, suggestions) {
@@ -145,6 +152,14 @@ const PageTasks = (() => {
           <section data-form-step>
             <label for="task-area-${period}">What area is this for?</label>
             <select id="task-area-${period}" aria-label="Task area">${TASK_AREAS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select>
+            <label for="task-time-${period}" class="task-time-label">When? <span class="meta">Optional exact time</span></label>
+            <div class="task-time-picker">
+              <button type="button" class="btn btn-ghost btn-sm" data-task-time-clear="${period}">Any time</button>
+              <input type="time" id="task-time-${period}" class="task-scheduled-time" value="" aria-label="Exact task time">
+            </div>
+            <div class="task-time-suggestions" aria-label="Suggested task times">
+              ${[{v:'07:30',l:'7:30 AM'},{v:'09:00',l:'9 AM'},{v:'12:00',l:'Noon'},{v:'15:00',l:'3 PM'},{v:'18:00',l:'6 PM'},{v:'21:00',l:'9 PM'}].map((x)=>`<button type="button" class="btn btn-ghost btn-sm" data-task-time="${period}" data-value="${x.v}">${x.l}</button>`).join('')}
+            </div>
           </section>
           <section data-form-step>
             <label>How often?
@@ -165,6 +180,7 @@ const PageTasks = (() => {
   }
 
   function taskRow(t) {
+    const scheduled = t.scheduled_time ? formatTaskTime(t.scheduled_time) : 'Any time';
     return `
       <div class="list-item ${t.done ? 'done' : ''}" data-id="${t.id}">
         <div class="checkbox ${t.done ? 'checked' : ''}" data-toggle="${t.id}" data-done="${t.done}">
@@ -172,7 +188,7 @@ const PageTasks = (() => {
         </div>
         <div class="grow task-text-block">
           <div class="title" data-edit="${t.id}" data-field="title" data-current="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
-          <div class="meta task-meta">${t.done ? 'Finished' : 'Still on the list'} · ${t.period} block · ${taskAreaLabel(t.area)}</div>
+          <div class="meta task-meta">${t.done ? 'Finished' : 'Still on the list'} · ${t.period} block · ${taskAreaLabel(t.area)} · <button type="button" class="task-time-edit" data-edit-time="${t.id}" data-current-time="${t.scheduled_time || ''}">${scheduled}</button></div>
         </div>
         <span class="pts-chip">+${t.points}</span>
         <button class="icon-x" data-del="${t.id}">✕</button>
@@ -190,7 +206,7 @@ const PageTasks = (() => {
           await Api.post('/templates', {
             name: name.trim(),
             kind: 'tasks',
-            items: tasks.map((task) => ({ period: task.period, title: task.title, points: task.points, area: task.area || 'personal' })),
+            items: tasks.map((task) => ({ period: task.period, title: task.title, points: task.points, area: task.area || 'personal', scheduled_time: task.scheduled_time || null })),
           });
           UI.toast('Task routine saved.', { kind: 'win' });
           render(root);
@@ -248,12 +264,26 @@ const PageTasks = (() => {
       });
     });
 
+    el.querySelectorAll('[data-edit-time]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const next = await UI.prompt('Set task time (leave blank for any time):', button.dataset.currentTime, ['07:30', '09:00', '12:00', '15:00', '18:00', '21:00']);
+        if (next === null) return;
+        const value = next.trim();
+        if (value && !/^([01]\d|2[0-3]):[0-5]\d$/.test(value)) {
+          UI.alert('Choose a valid time such as 7:30 AM (format 07:30).');
+          return;
+        }
+        await Api.patch(`/tasks/${button.dataset.editTime}`, { scheduled_time: value || null });
+        render(root);
+      });
+    });
+
     el.querySelectorAll('[data-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const gone = tasks.find((t) => String(t.id) === String(btn.dataset.del));
         await Api.del(`/tasks/${btn.dataset.del}`);
         render(root);
-        if (gone) UI.toast('Task deleted', { undo: async () => { await Api.post('/tasks', { task_date: gone.task_date ? String(gone.task_date).slice(0, 10) : date, period: gone.period, title: gone.title, points: gone.points, area: gone.area || 'personal' }); render(root); } });
+        if (gone) UI.toast('Task deleted', { undo: async () => { await Api.post('/tasks', { task_date: gone.task_date ? String(gone.task_date).slice(0, 10) : date, period: gone.period, title: gone.title, points: gone.points, area: gone.area || 'personal', scheduled_time: gone.scheduled_time || null }); render(root); } });
       });
     });
 
@@ -277,7 +307,7 @@ const PageTasks = (() => {
             UI.toast("Yesterday's list was clear, too. You can start fresh whenever you're ready.");
           } else {
             for (const t of prevTasks) {
-              await Api.post('/tasks', { task_date: date, period: t.period, title: t.title, points: t.points, area: t.area || 'personal' });
+              await Api.post('/tasks', { task_date: date, period: t.period, title: t.title, points: t.points, area: t.area || 'personal', scheduled_time: t.scheduled_time || null });
             }
           }
         } finally {
@@ -292,6 +322,17 @@ const PageTasks = (() => {
       openButton.addEventListener('click', () => {
         formDialog = UI.showForm(form, `${form.dataset.add === 'AM' ? 'Morning' : 'Afternoon / evening'} task`);
       });
+      form.querySelectorAll('[data-task-time]').forEach((chip) => {
+        chip.addEventListener('click', () => {
+          form.querySelector('.task-scheduled-time').value = chip.dataset.value;
+          form.querySelectorAll('[data-task-time]').forEach((item) => item.classList.remove('btn-primary'));
+          chip.classList.add('btn-primary');
+        });
+      });
+      form.querySelector('[data-task-time-clear]')?.addEventListener('click', () => {
+        form.querySelector('.task-scheduled-time').value = '';
+        form.querySelectorAll('[data-task-time]').forEach((item) => item.classList.remove('btn-primary'));
+      });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
         const titleInput = form.querySelector('input[type="text"]');
@@ -300,7 +341,8 @@ const PageTasks = (() => {
         if (!title) return;
         const repeat = form.querySelector('.repeat-select').value;
         const area = form.querySelector('select[aria-label="Task area"]').value;
-        const body = { period: form.dataset.add, title, points: Number(ptsInput.value) || 10, area };
+        const scheduledTime = form.querySelector('.task-scheduled-time').value || null;
+        const body = { period: form.dataset.add, title, points: Number(ptsInput.value) || 10, area, scheduled_time: scheduledTime };
         if (repeat) {
           await Api.post('/recurring', { ...body, weekdays: REPEATS[repeat], start_date: date });
           UI.toast(`Repeats ${repeatLabel(REPEATS[repeat]).toLowerCase()}`, { kind: 'win' });

@@ -17,7 +17,8 @@ router.get('/', async (req, res) => {
       'SELECT id, name, username, email, avatar_data AS avatar, created_at FROM users WHERE id = $1',
       [userId]
     ),
-    q(`SELECT id, to_char(task_date, 'YYYY-MM-DD') AS task_date, period, title, area, done, points
+    q(`SELECT id, to_char(task_date, 'YYYY-MM-DD') AS task_date, period, title, area, done, points,
+              to_char(scheduled_time, 'HH24:MI') AS scheduled_time
          FROM tasks WHERE user_id = $1 ORDER BY task_date, period, id`),
     q(`SELECT e.id, to_char(e.expense_date, 'YYYY-MM-DD') AS expense_date, e.title, e.category, e.scope, e.amount, e.kind,
               b.export_key::text AS bill_key, to_char(e.bill_month, 'YYYY-MM-DD') AS bill_month
@@ -67,7 +68,7 @@ router.get('/', async (req, res) => {
     q(`SELECT id, name, kind, items FROM routine_templates WHERE user_id = $1 ORDER BY id`),
     q(`SELECT id, milestone_key, label, achieved_at
          FROM achievement_milestones WHERE user_id = $1 ORDER BY achieved_at`),
-    q(`SELECT id, title, period, points, weekdays, area,
+    q(`SELECT id, title, period, points, weekdays, area, to_char(scheduled_time, 'HH24:MI') AS scheduled_time,
               to_char(start_date, 'YYYY-MM-DD') AS start_date
          FROM recurring_tasks WHERE user_id = $1 ORDER BY id`),
   ]);
