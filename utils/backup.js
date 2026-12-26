@@ -31,12 +31,14 @@ const SECTIONS = {
   tasks(r) {
     const task_date = asDate(r.task_date), title = asText(r.title, 140);
     if (!task_date || !title || !['AM', 'PM'].includes(r.period)) return null;
-    return { task_date, period: r.period, title, done: Boolean(r.done), points: asInt(r.points, 10, 1, 1000) };
+    const area = ['personal', 'work', 'business', 'health', 'learning', 'home'].includes(r.area) ? r.area : 'personal';
+    return { task_date, period: r.period, title, area, done: Boolean(r.done), points: asInt(r.points, 10, 1, 1000) };
   },
   expenses(r) {
     const expense_date = asDate(r.expense_date), title = asText(r.title, 140), amount = asMoney(r.amount);
     if (!expense_date || !title || amount === null) return null;
-    return { expense_date, title, category: asText(r.category, 60) || 'other', amount, kind: r.kind === 'income' ? 'income' : 'expense' };
+    const scope = ['personal', 'business'].includes(r.scope) ? r.scope : 'personal';
+    return { expense_date, title, category: asText(r.category, 60) || 'other', scope, amount, kind: r.kind === 'income' ? 'income' : 'expense' };
   },
   budgets(r) {
     const budget_date = asDate(r.budget_date), daily_limit = asMoney(r.daily_limit);

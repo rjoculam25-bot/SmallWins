@@ -219,6 +219,50 @@ document.getElementById('fab').addEventListener('click', () => UI.quickAdd());
 
 const moreMenuButton = document.querySelector('.more-nav-toggle');
 const moreMenu = document.getElementById('mobile-more-menu');
+const bottomNav = document.querySelector('.bottom-nav');
+const mobileNavOptions = Object.freeze([
+  { route: '/tasks', label: 'Tasks' },
+  { route: '/money', label: 'Money' },
+  { route: '/body', label: 'Body' },
+  { route: '/schedule', label: 'Agenda' },
+  { route: '/stats', label: 'Progress' },
+  { route: '/goals', label: 'Goals' },
+]);
+const mobileNavDefaults = ['/tasks', '/money', '/schedule'];
+const mobileNavStorageKey = 'selfup_mobile_shortcuts';
+const mobileNavLinks = new Map([
+  ...bottomNav.querySelectorAll('a.nav-item'),
+  ...moreMenu.querySelectorAll('a.nav-item'),
+].map((link) => [link.dataset.route, link]));
+
+function readMobileNavRoutes() {
+  try {
+    const stored = localStorage.getItem(mobileNavStorageKey);
+    if (stored === null) return [...mobileNavDefaults];
+    const routes = JSON.parse(stored);
+    if (!Array.isArray(routes)) return [...mobileNavDefaults];
+    return [...new Set(routes.filter((route) => mobileNavOptions.some((option) => option.route === route)))].slice(0, 3);
+  } catch {
+    return [...mobileNavDefaults];
+  }
+}
+
+function syncMobileNavigation(routes = readMobileNavRoutes()) {
+  bottomNav.querySelectorAll('a.nav-item').forEach((link) => link.remove());
+  moreMenu.replaceChildren();
+  const pinned = new Set(['/', ...routes]);
+  const orderedRoutes = ['/', ...routes];
+  orderedRoutes.forEach((route) => {
+    const link = mobileNavLinks.get(route);
+    if (link) bottomNav.insertBefore(link, moreMenuButton);
+  });
+  [...mobileNavOptions.map((option) => option.route), '/settings']
+    .filter((route) => !pinned.has(route))
+    .forEach((route) => {
+      const link = mobileNavLinks.get(route);
+      if (link) moreMenu.append(link);
+    });
+}
 
 function closeMoreMenu(restoreFocus = false) {
   if (!moreMenu || !moreMenuButton || moreMenu.classList.contains('hidden')) return;
@@ -233,6 +277,43 @@ moreMenuButton.addEventListener('click', () => {
   moreMenuButton.setAttribute('aria-expanded', String(isOpening));
   if (isOpening) moreMenu.querySelector('a')?.focus();
 });
+
+function updateNavigationState(path) {
+  document.querySelectorAll('.nav-item').forEach((link) => {
+    const itemPath = link.dataset.route || (link.getAttribute('href') || '').replace(/^#/, '');
+    link.classList.toggle('active', itemPath === path);
+    if (itemPath === path) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  });
+  const pathIsInMoreMenu = [...moreMenu.querySelectorAll('a.nav-item')]
+    .some((link) => link.dataset.route === path);
+  moreMenuButton.classList.toggle('active', pathIsInMoreMenu);
+  if (!pathIsInMoreMenu) closeMoreMenu();
+  UI.movePill();
+}
+
+window.MobileNav = {
+  options: mobileNavOptions,
+  getSelected: readMobileNavRoutes,
+  setSelected(routes) {
+    if (!Array.isArray(routes) || routes.length > 3
+        || new Set(routes).size !== routes.length
+        || routes.some((route) => !mobileNavOptions.some((option) => option.route === route))) {
+      throw new Error('Choose up to three different sections.');
+    }
+    const selected = [...routes];
+    localStorage.setItem(mobileNavStorageKey, JSON.stringify(selected));
+    syncMobileNavigation(selected);
+    updateNavigationState((window.location.hash || '#/').slice(1) || '/');
+    return selected;
+  },
+  reset() {
+    localStorage.removeItem(mobileNavStorageKey);
+    syncMobileNavigation();
+    updateNavigationState((window.location.hash || '#/').slice(1) || '/');
+  },
+};
+syncMobileNavigation();
 
 document.addEventListener('click', (event) => {
   if (!moreMenu.classList.contains('hidden')
@@ -466,15 +547,7 @@ function renderRoute() {
   renderedPath = path;
   const content = document.getElementById('content');
 
-  document.querySelectorAll('.nav-item').forEach((a) => {
-    const itemPath = a.dataset.route || (a.getAttribute('href') || '').replace(/^#/, '');
-    a.classList.toggle('active', itemPath === path);
-    if (itemPath === path) a.setAttribute('aria-current', 'page');
-    else a.removeAttribute('aria-current');
-  });
-  moreMenuButton.classList.toggle('active', ['/body', '/stats', '/goals', '/settings'].includes(path));
-  if (!['/body', '/stats', '/goals', '/settings'].includes(path)) closeMoreMenu();
-  UI.movePill();
+  updateNavigationState(path);
 
   const renderer = routes[path];
   if (!renderer) {

@@ -99,7 +99,7 @@ const PageTasks = (() => {
         <div class="summary-footnote">${pointsPossible ? `${pointsEarned} of ${pointsPossible} points earned for ${DateUtil.label(date)}` : `A clear day for ${DateUtil.label(date)}. Add a task only if it would help.`}</div>
       </div>
 
-      <div class="panel routine-panel">
+      <div class="panel routine-panel routines-panel">
         <div class="panel-title"><h3>Reusable routines</h3><span class="count">${routines.length} saved</span></div>
         <div class="row routine-actions">
           <button class="btn btn-ghost btn-sm" id="save-task-routine" type="button" ${tasks.length ? '' : 'disabled'}>Save this day as routine</button>
@@ -110,6 +110,7 @@ const PageTasks = (() => {
 
       ${recurringPanel(recurring)}
       ${!tasks.length ? `<button class="btn btn-ghost btn-block" id="copy-yesterday" type="button" style="margin-bottom:14px">Copy yesterday's tasks</button>` : ''}
+      ${!tasks.length ? '<p class="empty-state day-empty">Nothing planned yet. Pick a card to add your first task.</p>' : ''}
       ${periodPanel('AM', 'Morning focus', am, 'var(--tasks)', taskSuggestions)}
       ${periodPanel('PM', 'Afternoon / evening', pm, 'var(--agenda)', taskSuggestions)}
     `;
@@ -123,30 +124,53 @@ const PageTasks = (() => {
   }
   function recurringPanel(list) {
     if (!list.length) return '';
-    return `<div class="panel routine-panel"><div class="panel-title"><h3>Repeating tasks</h3><span class="count">${list.length} active</span></div>
-      ${list.map((r) => `<div class="list-item"><span class="repeat-ico" aria-hidden="true">↻</span><div class="grow"><div class="title">${escapeHtml(r.title)}</div><div class="meta">${repeatLabel(r.weekdays)} · ${r.period === 'AM' ? 'Morning' : 'Afternoon / evening'}</div></div><span class="pts-chip">+${r.points}</span><button class="icon-x" data-del-recurring="${r.id}" aria-label="Stop repeating">✕</button></div>`).join('')}</div>`;
+    return `<div class="panel routine-panel repeat-panel"><div class="panel-title"><h3>Repeating tasks</h3><span class="count">${list.length} active</span></div>
+      ${list.map((r) => `<div class="list-item"><span class="repeat-ico" aria-hidden="true">↻</span><div class="grow"><div class="title">${escapeHtml(r.title)}</div><div class="meta">${repeatLabel(r.weekdays)} · ${r.period === 'AM' ? 'Morning' : 'Afternoon / evening'} · ${taskAreaLabel(r.area)}</div></div><span class="pts-chip">+${r.points}</span><button class="icon-x" data-del-recurring="${r.id}" aria-label="Stop repeating">✕</button></div>`).join('')}</div>`;
+  }
+
+  const TASK_AREAS = [
+    ['personal', 'Personal'], ['work', 'Work'], ['business', 'Business'],
+    ['health', 'Health'], ['learning', 'Learning'], ['home', 'Home'],
+  ];
+  function taskAreaLabel(area) {
+    return (TASK_AREAS.find(([value]) => value === area) || TASK_AREAS[0])[1];
   }
 
   function periodPanel(period, title, list, accent, suggestions) {
     const done = list.filter((t) => t.done).length;
     const percent = list.length ? Math.round((done / list.length) * 100) : 0;
     return `
-      <div class="panel panel-accent" style="--accent:${accent}">
+      <div class="panel panel-accent period-panel ${list.length ? '' : 'is-empty'}" style="--accent:${accent}">
         <div class="panel-title">
           <h3>${title}</h3>
           <span class="count">${done}/${list.length}</span>
         </div>
         <div class="mini-progress-track"><div class="mini-progress-fill" style="width:${percent}%; background:${accent}"></div></div>
         ${list.length ? list.map((t) => taskRow(t)).join('') : '<p class="empty-state">Nothing planned here yet. Add a task if it would make your day easier.</p>'}
-        <form class="add-form" data-add="${period}">
-          <div class="row">
-            <input type="text" id="task-title-${period}" list="suggestions-task-title-${period}" placeholder="Add a ${period === 'AM' ? 'morning' : 'afternoon'} task…" required maxlength="140" aria-label="${period === 'AM' ? 'Morning' : 'Afternoon or evening'} task name">
-            <input type="number" placeholder="Points" value="10" min="1" max="100" style="max-width:86px" aria-label="Progress points, from 1 to 100">
-          </div>
-          ${UI.suggestions(`task-title-${period}`, `${period === 'AM' ? 'Morning' : 'Afternoon or evening'} task`, suggestions)}
-          <small class="meta">Points add weight to your daily progress score. 10 is a fine default.</small>
-          <select class="repeat-select" aria-label="Repeat"><option value="">Doesn’t repeat</option><option value="daily">↻ Every day</option><option value="weekdays">↻ Weekdays</option><option value="weekends">↻ Weekends</option></select>
-          <button type="submit" class="btn btn-primary btn-sm">Add</button>
+        <button type="button" class="btn btn-primary btn-sm" data-open-task="${period}">Add ${period === 'AM' ? 'morning' : 'evening'} task</button>
+        <form class="add-form" data-add="${period}" hidden>
+          <section data-form-step>
+            <label for="task-title-${period}">What would you like to do?</label>
+            <input type="text" id="task-title-${period}" list="suggestions-task-title-${period}" placeholder="Type your own" required maxlength="140" aria-label="${period === 'AM' ? 'Morning' : 'Afternoon or evening'} task name">
+            ${UI.suggestions(`task-title-${period}`, `${period === 'AM' ? 'Morning' : 'Afternoon or evening'} task`, suggestions)}
+          </section>
+          <section data-form-step>
+            <label for="task-area-${period}">What area is this for?</label>
+            <select id="task-area-${period}" aria-label="Task area">${TASK_AREAS.map(([value, label]) => `<option value="${value}">${label}</option>`).join('')}</select>
+          </section>
+          <section data-form-step>
+            <label>How often?
+              <select class="repeat-select" aria-label="Repeat"><option value="">Just today</option><option value="daily">Every day</option><option value="weekdays">Weekdays</option><option value="weekends">Weekends</option></select>
+            </label>
+            <details>
+              <summary>More options</summary>
+              <label>Points (default 10)
+                <input type="number" class="task-points" value="10" min="1" max="100" aria-label="Progress points, from 1 to 100">
+              </label>
+              <small class="meta">Bigger tasks can count for more in your daily score.</small>
+            </details>
+            <button type="submit" class="btn btn-primary btn-sm">Add task</button>
+          </section>
         </form>
       </div>
     `;
@@ -160,7 +184,7 @@ const PageTasks = (() => {
         </div>
         <div class="grow task-text-block">
           <div class="title" data-edit="${t.id}" data-field="title" data-current="${escapeHtml(t.title)}">${escapeHtml(t.title)}</div>
-          <div class="meta task-meta">${t.done ? 'Finished' : 'Still on the list'} · ${t.period} block</div>
+          <div class="meta task-meta">${t.done ? 'Finished' : 'Still on the list'} · ${t.period} block · ${taskAreaLabel(t.area)}</div>
         </div>
         <span class="pts-chip">+${t.points}</span>
         <button class="icon-x" data-del="${t.id}">✕</button>
@@ -172,13 +196,13 @@ const PageTasks = (() => {
     const saveRoutine = el.querySelector('#save-task-routine');
     if (saveRoutine) {
       saveRoutine.addEventListener('click', async () => {
-        const name = await UI.prompt('Name this routine:', 'Morning and evening tasks');
+        const name = await UI.prompt('Name this routine:', 'My routine', ['Weekday routine', 'Weekend routine', 'Busy day']);
         if (!name || !name.trim()) return;
         try {
           await Api.post('/templates', {
             name: name.trim(),
             kind: 'tasks',
-            items: tasks.map((task) => ({ period: task.period, title: task.title, points: task.points })),
+            items: tasks.map((task) => ({ period: task.period, title: task.title, points: task.points, area: task.area || 'personal' })),
           });
           UI.toast('Task routine saved.', { kind: 'win' });
           render(root);
@@ -241,7 +265,7 @@ const PageTasks = (() => {
         const gone = tasks.find((t) => String(t.id) === String(btn.dataset.del));
         await Api.del(`/tasks/${btn.dataset.del}`);
         render(root);
-        if (gone) UI.toast('Task deleted', { undo: async () => { await Api.post('/tasks', { task_date: gone.task_date ? String(gone.task_date).slice(0, 10) : date, period: gone.period, title: gone.title, points: gone.points }); render(root); } });
+        if (gone) UI.toast('Task deleted', { undo: async () => { await Api.post('/tasks', { task_date: gone.task_date ? String(gone.task_date).slice(0, 10) : date, period: gone.period, title: gone.title, points: gone.points, area: gone.area || 'personal' }); render(root); } });
       });
     });
 
@@ -265,7 +289,7 @@ const PageTasks = (() => {
             UI.toast("Yesterday's list was clear, too. You can start fresh whenever you're ready.");
           } else {
             for (const t of prevTasks) {
-              await Api.post('/tasks', { task_date: date, period: t.period, title: t.title, points: t.points });
+              await Api.post('/tasks', { task_date: date, period: t.period, title: t.title, points: t.points, area: t.area || 'personal' });
             }
           }
         } finally {
@@ -275,19 +299,27 @@ const PageTasks = (() => {
     }
 
     el.querySelectorAll('[data-add]').forEach((form) => {
+      let formDialog;
+      const openButton = el.querySelector(`[data-open-task="${form.dataset.add}"]`);
+      openButton.addEventListener('click', () => {
+        formDialog = UI.showForm(form, `${form.dataset.add === 'AM' ? 'Morning' : 'Afternoon / evening'} task`);
+      });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
-        const [titleInput, ptsInput] = form.querySelectorAll('input');
+        const titleInput = form.querySelector('input[type="text"]');
+        const ptsInput = form.querySelector('.task-points');
         const title = titleInput.value.trim();
         if (!title) return;
         const repeat = form.querySelector('.repeat-select').value;
-        const body = { period: form.dataset.add, title, points: Number(ptsInput.value) || 10 };
+        const area = form.querySelector('select[aria-label="Task area"]').value;
+        const body = { period: form.dataset.add, title, points: Number(ptsInput.value) || 10, area };
         if (repeat) {
           await Api.post('/recurring', { ...body, weekdays: REPEATS[repeat], start_date: date });
           UI.toast(`Repeats ${repeatLabel(REPEATS[repeat]).toLowerCase()}`, { kind: 'win' });
         } else {
           await Api.post('/tasks', { ...body, task_date: date });
         }
+        formDialog?.close();
         render(root);
       });
     });

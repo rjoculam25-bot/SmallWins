@@ -4,12 +4,12 @@ const PageStats = (() => {
   let chartInstance = null;
 
   const METRICS = [
-    { id: 'overall', label: 'Overall', color: '#e8b54d', get: (d) => d.percentage },
-    { id: 'tasks', label: 'Tasks', color: '#e8b54d', get: (d) => pct(d.am.earned + d.pm.earned, d.am.possible + d.pm.possible) },
-    { id: 'agenda', label: 'Punctuality', color: '#6c8cff', get: (d) => pct(d.schedule.earned, d.schedule.possible) },
-    { id: 'workout', label: 'Workouts', color: '#9b87f5', get: (d) => pct(d.workout.earned, d.workout.possible) },
-    { id: 'diet', label: 'Diet', color: '#c48bf5', get: (d) => pct(d.diet.earned, d.diet.possible) },
-    { id: 'money', label: 'Money', color: '#4fd1ae', get: (d) => pct(d.money.earned, d.money.possible) },
+    { id: 'overall', label: 'Overall', get color() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); }, get: (d) => d.percentage },
+    { id: 'tasks', label: 'Tasks', get color() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); }, get: (d) => pct(d.am.earned + d.pm.earned, d.am.possible + d.pm.possible) },
+    { id: 'agenda', label: 'Punctuality', get color() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); }, get: (d) => pct(d.schedule.earned, d.schedule.possible) },
+    { id: 'workout', label: 'Workouts', get color() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); }, get: (d) => pct(d.workout.earned, d.workout.possible) },
+    { id: 'diet', label: 'Diet', get color() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); }, get: (d) => pct(d.diet.earned, d.diet.possible) },
+    { id: 'money', label: 'Money', get color() { return getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(); }, get: (d) => pct(d.money.earned, d.money.possible) },
   ];
 
   function pct(earned, possible) {

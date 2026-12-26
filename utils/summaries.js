@@ -112,7 +112,19 @@ async function getRangeSummaries(userId, start, end) {
       weights,
     });
 
-    days.push({ date: dateStr, ...summary });
+    const open = (rows, done) => (rows || []).filter((row) => !done(row)).length;
+    days.push({
+      date: dateStr,
+      ...summary,
+      activity: {
+        planned: [tasksByDate, workoutsByDate, dietByDate, scheduleByDate]
+          .reduce((sum, map) => sum + (map[dateStr] || []).length, 0),
+        open: open(tasksByDate[dateStr], (row) => row.done)
+          + open(workoutsByDate[dateStr], (row) => row.done)
+          + open(dietByDate[dateStr], (row) => row.eaten)
+          + open(scheduleByDate[dateStr], (row) => row.status !== 'pending'),
+      },
+    });
     cursor.setUTCDate(cursor.getUTCDate() + 1);
   }
 

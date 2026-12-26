@@ -18,6 +18,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   task_date   DATE NOT NULL,
   period      TEXT NOT NULL CHECK (period IN ('AM','PM')),
   title       TEXT NOT NULL,
+  area        TEXT NOT NULL DEFAULT 'personal',
   done        BOOLEAN NOT NULL DEFAULT false,
   points      INTEGER NOT NULL DEFAULT 10,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -31,6 +32,7 @@ CREATE TABLE IF NOT EXISTS expenses (
   expense_date   DATE NOT NULL,
   title          TEXT NOT NULL,
   category       TEXT NOT NULL DEFAULT 'other',
+  scope          TEXT NOT NULL DEFAULT 'personal',
   amount         NUMERIC(12,2) NOT NULL,
   kind           TEXT NOT NULL DEFAULT 'expense' CHECK (kind IN ('expense','income')),
   created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -61,6 +63,7 @@ CREATE TABLE IF NOT EXISTS recurring_bills (
   start_month DATE NOT NULL DEFAULT (date_trunc('month', CURRENT_DATE)::date),
   title      TEXT NOT NULL,
   category   TEXT NOT NULL DEFAULT 'Bills',
+  scope      TEXT NOT NULL DEFAULT 'personal',
   amount     NUMERIC(12,2) NOT NULL CHECK (amount > 0),
   due_day    INTEGER NOT NULL CHECK (due_day BETWEEN 1 AND 31),
   status     TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'inactive', 'finished')),
@@ -84,6 +87,7 @@ CREATE TABLE IF NOT EXISTS bill_occurrences (
   due_date   DATE NOT NULL,
   title      TEXT NOT NULL,
   category   TEXT NOT NULL,
+  scope      TEXT NOT NULL DEFAULT 'personal',
   amount     NUMERIC(12,2) NOT NULL CHECK (amount > 0),
   status     TEXT NOT NULL DEFAULT 'unpaid' CHECK (status IN ('unpaid', 'paid')),
   paid_at    TIMESTAMPTZ,
@@ -306,6 +310,7 @@ CREATE TABLE IF NOT EXISTS recurring_tasks (
   user_id     INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   title       TEXT NOT NULL,
   period      TEXT NOT NULL CHECK (period IN ('AM','PM')),
+  area        TEXT NOT NULL DEFAULT 'personal',
   points      INTEGER NOT NULL DEFAULT 10,
   weekdays    INTEGER[] NOT NULL DEFAULT '{0,1,2,3,4,5,6}',  -- 0 = Sunday
   start_date  DATE NOT NULL DEFAULT CURRENT_DATE,

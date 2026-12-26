@@ -121,8 +121,12 @@ try {
   $databaseImageCached = $LASTEXITCODE -eq 0
 
   if ($appImageCached -and $databaseImageCached) {
-    Write-Host 'Starting Small Wins from its locally cached images; internet access is not required.'
-    & $docker.Source compose --env-file $envFile --profile full up -d --no-build --pull never
+    Write-Host 'Updating Small Wins with the latest files.'
+    & $docker.Source compose --env-file $envFile --profile full up -d --build --pull missing
+    if ($LASTEXITCODE -ne 0) {
+      Write-Warning 'Could not rebuild (are you offline?). Starting the previous version instead.'
+      & $docker.Source compose --env-file $envFile --profile full up -d --no-build --pull never
+    }
   } else {
     Write-Host 'First Docker setup needs internet to download the local database image and build Small Wins.'
     & $docker.Source compose --env-file $envFile --profile full up -d --build --pull missing

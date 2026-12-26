@@ -26,27 +26,12 @@ const PageSchedule = (() => {
     ];
 
     el.innerHTML = `
+      <div class="week-host"></div>
       <div class="schedule-week-controls">
-        <div class="schedule-week-nav">
-          <button class="btn btn-ghost btn-sm" data-week-shift="-7" type="button" aria-label="Previous week">‹</button>
-          <strong>${formatWeekRange(dates[0], dates[6])}</strong>
-          <button class="btn btn-ghost btn-sm" data-week-shift="7" type="button" aria-label="Next week">›</button>
-          <button class="btn btn-ghost btn-sm" data-jump-today type="button">Today</button>
-        </div>
         <label class="schedule-date-picker">Choose a date<input id="schedule-date" type="date" value="${date}" aria-label="Choose agenda date"></label>
       </div>
-      <div class="schedule-week-strip">
-        ${dates.map((d) => {
-          const dayItems = countItemsByDate(weekItems, d);
-          return `
-            <button class="mini-day ${d === date ? 'active' : ''}" data-date="${d}" type="button" aria-label="${DateUtil.label(d)}" aria-pressed="${d === date}">
-              <span>${DateUtil.label(d).split(',')[0].slice(0, 3)}</span>
-              <strong>${new Date(d + 'T00:00:00').getDate()}</strong>
-              <small>${dayItems ? `${dayItems} item${dayItems > 1 ? 's' : ''}` : 'Free'}</small>
-            </button>
-          `;
-        }).join('')}
-      </div>
+
+      <div class="schedule-cards-host"></div>
 
       <div class="panel planner-summary-panel">
         <div class="panel-title">
@@ -89,46 +74,43 @@ const PageSchedule = (() => {
         </div>
         ${!items.length ? `<button class="btn btn-ghost btn-block" id="copy-schedule" type="button" style="margin-bottom:12px">Copy yesterday's agenda</button>` : ''}
         ${items.length ? items.map((item) => itemRow(item, availability.conflictingIds)).join('') : '<p class="empty-state">Your day has some open space. Add anything you want to remember.</p>'}
-        <form class="add-form" id="sched-form">
-          <input type="text" id="s-title" list="suggestions-s-title" placeholder="What are you doing?" aria-label="Agenda item title" required maxlength="140">
-          ${UI.suggestions('s-title', 'Agenda item', agendaSuggestions)}
-          <div class="row">
-            <input type="text" id="s-location" list="suggestions-s-location" placeholder="Location (optional)" aria-label="Location (optional)">
+        <button type="button" class="btn btn-primary btn-sm" data-open-agenda>Add agenda item</button>
+        <form class="add-form" id="sched-form" hidden>
+          <section data-form-step>
+            <label for="s-title">What do you plan to do?</label>
+            <input type="text" id="s-title" list="suggestions-s-title" placeholder="Type your own" aria-label="Agenda item title" required maxlength="140">
+            ${UI.suggestions('s-title', 'Agenda item', agendaSuggestions)}
+          </section>
+          <section data-form-step>
+            <label for="s-location">Where? (optional)</label>
+            <input type="text" id="s-location" list="suggestions-s-location" placeholder="Type a place, or skip" aria-label="Location (optional)">
+            ${UI.suggestions('s-location', 'Location', locationSuggestions)}
+          </section>
+          <section data-form-step>
+            <label for="s-time">What time? (optional)</label>
+            ${UI.suggestionButtons('s-time', 'Start time', ['07:00', '09:00', '12:00', '15:00', '18:00', '20:00'])}
             <input type="time" id="s-time" aria-label="Start time">
-          </div>
-          ${UI.suggestions('s-location', 'Location', locationSuggestions)}
-          <div class="row">
+            <label for="s-duration">How many minutes?</label>
+            ${UI.suggestionButtons('s-duration', 'Minutes', ['15', '30', '45', '60', '90', '120'])}
             <input type="number" id="s-duration" placeholder="Planned minutes" aria-label="Planned minutes" min="1" value="30">
-            <button type="submit" class="btn btn-primary btn-sm" style="flex:0 0 auto">Add</button>
-          </div>
+            <button type="submit" class="btn btn-primary btn-sm">Save agenda item</button>
+          </section>
         </form>
       </div>
-      <div class="panel calendar-import-panel">
+      <div class="panel calendar-import-panel card-source">
         <div class="panel-title"><h3>Import a calendar</h3></div>
         <p class="rating-sub">Preview a one-time iCalendar (.ics) file before adding events. Recurring event series are skipped; times are converted to your device’s local time.</p>
-        <label for="calendar-file">iCalendar file (.ics)</label>
-        <input id="calendar-file" type="file" accept=".ics,text/calendar">
-        <button class="btn btn-ghost btn-sm" id="preview-calendar" type="button" style="margin-top:10px">Preview import</button>
-        <div id="calendar-preview" class="calendar-preview" aria-live="polite"></div>
+        <button class="btn btn-primary btn-sm" type="button" data-open-calendar-import>Choose calendar file</button>
+        <form class="add-form" id="calendar-import-form" hidden>
+          <label for="calendar-file">iCalendar file (.ics)</label>
+          <input id="calendar-file" type="file" accept=".ics,text/calendar">
+          <button class="btn btn-ghost btn-sm" id="preview-calendar" type="button">Preview import</button>
+          <div id="calendar-preview" class="calendar-preview" aria-live="polite"></div>
+        </form>
       </div>
     `;
 
-    el.querySelectorAll('[data-date]').forEach((tab) => {
-      tab.addEventListener('click', () => {
-        AppState.date = tab.dataset.date;
-        render(el);
-      });
-    });
-    el.querySelectorAll('[data-week-shift]').forEach((button) => {
-      button.addEventListener('click', () => {
-        AppState.date = DateUtil.addDays(date, Number(button.dataset.weekShift));
-        render(el);
-      });
-    });
-    el.querySelector('[data-jump-today]').addEventListener('click', () => {
-      AppState.date = DateUtil.today();
-      render(el);
-    });
+    showWeek(el, weekItems, date);
     el.querySelector('#schedule-date').addEventListener('change', (event) => {
       if (!isDateKey(event.currentTarget.value)) return;
       AppState.date = event.currentTarget.value;
@@ -137,7 +119,7 @@ const PageSchedule = (() => {
 
     const saveRoutine = el.querySelector('#save-schedule-routine');
     if (saveRoutine) saveRoutine.addEventListener('click', async () => {
-      const name = await UI.prompt('Name this agenda template:', 'Focused workday');
+      const name = await UI.prompt('Name this agenda template:', 'My day', ['Workday', 'School day', 'Weekend']);
       if (!name || !name.trim()) return;
       try {
         await Api.post('/templates', { name: name.trim(), kind: 'schedule', items: items.map((item) => ({ title: item.title, location: item.location, start_time: item.start_time, planned_minutes: item.planned_minutes, points: item.points })) });
@@ -175,10 +157,19 @@ const PageSchedule = (() => {
     });
     UI.wireRoutineWeek(el, 'schedule-week-select', 'apply-schedule-week', date, () => render(el));
 
-    el.querySelector('#preview-calendar').addEventListener('click', async (event) => {
+    const calendarImportForm = el.querySelector('#calendar-import-form');
+    const calendarFile = calendarImportForm.querySelector('#calendar-file');
+    const calendarPreview = calendarImportForm.querySelector('#calendar-preview');
+    let calendarImportDialog;
+    el.querySelector('[data-open-calendar-import]').addEventListener('click', () => {
+      calendarPreview.innerHTML = '';
+      calendarImportDialog = UI.showForm(calendarImportForm, 'Import a calendar');
+    });
+    calendarFile.addEventListener('change', () => { calendarPreview.innerHTML = ''; });
+    calendarImportForm.querySelector('#preview-calendar').addEventListener('click', async (event) => {
       const button = event.currentTarget;
-      const file = el.querySelector('#calendar-file').files[0];
-      const preview = el.querySelector('#calendar-preview');
+      const file = calendarFile.files[0];
+      const preview = calendarPreview;
       if (!file) {
         UI.alert('Choose an .ics file first.');
         return;
@@ -206,24 +197,36 @@ const PageSchedule = (() => {
           ${additions.length > 12 ? `<p>And ${additions.length - 12} more.</p>` : ''}
           ${additions.length ? '<button class="btn btn-primary btn-sm" id="confirm-calendar-import" type="button">Add these events</button>' : ''}
         `;
-        preview.querySelector('#confirm-calendar-import')?.addEventListener('click', async (confirmButton) => {
-          const importButton = confirmButton.currentTarget;
+        preview.querySelector('#confirm-calendar-import')?.addEventListener('click', () => {
           if (!navigator.onLine) {
             UI.alert('Calendar imports need a live connection. Reconnect and try again.');
             return;
           }
-          if (!await UI.confirm(`Add ${additions.length} calendar ${additions.length === 1 ? 'event' : 'events'} to your Small Wins agenda?`)) return;
-          importButton.disabled = true;
-          importButton.textContent = 'Importing…';
-          try {
-            const result = await Api.post('/schedule/ical-import', { events: additions });
-            UI.toast(`Added ${result.imported}; skipped ${result.duplicates} duplicate ${result.duplicates === 1 ? 'event' : 'events'}.`, { kind: 'win' });
-            render(el);
-          } catch (error) {
-            UI.alert(error.message);
-            importButton.disabled = false;
-            importButton.textContent = 'Add these events';
-          }
+          if (preview.querySelector('[data-confirm-calendar-import]')) return;
+          const confirmation = document.createElement('div');
+          confirmation.className = 'modal-actions';
+          confirmation.innerHTML = `
+            <span>Ready to add ${additions.length} ${additions.length === 1 ? 'event' : 'events'}?</span>
+            <button type="button" class="btn btn-primary btn-sm" data-confirm-calendar-import>Confirm add</button>
+            <button type="button" class="btn btn-ghost btn-sm" data-cancel-calendar-import>Cancel</button>
+          `;
+          preview.appendChild(confirmation);
+          confirmation.querySelector('[data-cancel-calendar-import]').addEventListener('click', () => confirmation.remove());
+          confirmation.querySelector('[data-confirm-calendar-import]').addEventListener('click', async (event) => {
+            const importButton = event.currentTarget;
+            importButton.disabled = true;
+            importButton.textContent = 'Importing…';
+            try {
+              const result = await Api.post('/schedule/ical-import', { events: additions });
+              UI.toast(`Added ${result.imported}; skipped ${result.duplicates} duplicate ${result.duplicates === 1 ? 'event' : 'events'}.`, { kind: 'win' });
+              calendarImportDialog?.close();
+              render(el);
+            } catch (error) {
+              UI.alert(error.message);
+              importButton.disabled = false;
+              importButton.textContent = 'Confirm add';
+            }
+          });
         });
       } catch (error) {
         preview.textContent = error.message;
@@ -262,9 +265,13 @@ const PageSchedule = (() => {
           const suggested = status === 'overtime'
             ? Math.max(minimum, Number(sel.dataset.actual) || 0)
             : Math.min(planned, Number(sel.dataset.actual) || planned);
+          const minuteChoices = status === 'overtime'
+            ? [planned + 5, planned + 15, planned + 30, planned + 60]
+            : [planned, Math.round(planned * 0.75), Math.round(planned * 0.5)].filter((value) => value >= 1);
           const actualInput = await UI.prompt(
             `Actual minutes spent (planned ${planned}; ${status === 'overtime' ? 'must be more than planned' : 'done on time'}):`,
-            String(suggested)
+            String(suggested),
+            minuteChoices.map(String)
           );
           if (actualInput === null) {
             sel.value = previousStatus;
@@ -331,17 +338,39 @@ const PageSchedule = (() => {
       });
     }
 
-    el.querySelector('#sched-form').addEventListener('submit', async (e) => {
+    const scheduleForm = el.querySelector('#sched-form');
+    let scheduleDialog;
+    el.querySelector('[data-open-agenda]').addEventListener('click', () => {
+      scheduleDialog = UI.showForm(scheduleForm, 'Add agenda item');
+    });
+    scheduleForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const title = document.getElementById('s-title').value.trim();
+      const title = scheduleForm.querySelector('#s-title').value.trim();
       if (!title) return;
-      await Api.post('/schedule', {
-        item_date: date,
-        title,
-        location: document.getElementById('s-location').value.trim() || null,
-        start_time: document.getElementById('s-time').value || null,
-        planned_minutes: Number(document.getElementById('s-duration').value) || 30,
-      });
+      try {
+        await Api.post('/schedule', {
+          item_date: date,
+          title,
+          location: scheduleForm.querySelector('#s-location').value.trim() || null,
+          start_time: scheduleForm.querySelector('#s-time').value || null,
+          planned_minutes: Number(scheduleForm.querySelector('#s-duration').value) || 30,
+        });
+        scheduleDialog?.close();
+        render(el);
+      } catch (error) {
+        UI.toast(error.message);
+      }
+    });
+  }
+
+  function showWeek(el, weekItems, date) {
+    const activity = weekItems && Object.fromEntries(getWeekDates(date).map((day) => {
+      const items = weekItems.filter((item) => String(item.item_date).slice(0, 10) === day);
+      return [day, { planned: items.length, open: items.filter((item) => item.status === 'pending').length }];
+    }));
+    WeekStrip.mount(el.querySelector('.week-host'), 'agenda', date, activity, (next) => {
+      AppState.date = next;
+      showWeek(el, DateUtil.weekStart(next) === DateUtil.weekStart(date) ? weekItems : null, next);
       render(el);
     });
   }
@@ -354,22 +383,9 @@ const PageSchedule = (() => {
     const selected = new Date(`${date}T00:00:00`);
     return Array.from({ length: 7 }, (_, index) => {
       const current = new Date(selected);
-      current.setDate(current.getDate() + index);
+      current.setDate(current.getDate() - ((selected.getDay() + 6) % 7) + index);
       return `${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`;
     });
-  }
-
-  function formatWeekRange(start, end) {
-    const first = new Date(`${start}T00:00:00`);
-    const last = new Date(`${end}T00:00:00`);
-    const sameMonth = first.getFullYear() === last.getFullYear() && first.getMonth() === last.getMonth();
-    const firstLabel = first.toLocaleDateString(undefined, {
-      month: 'short',
-      day: 'numeric',
-      ...(sameMonth ? {} : { year: 'numeric' }),
-    });
-    const lastLabel = last.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
-    return `${firstLabel} – ${lastLabel}`;
   }
 
   function isDateKey(value) {

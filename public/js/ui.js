@@ -15,8 +15,8 @@ const UI = (() => {
   function renderSuggestionButtons(inputId, label, options) {
     if (!options.length) return '';
     return `<div class="input-suggestions" role="group" aria-label="${escapeHtml(label)} suggestions">
-        <span>Ideas - or type your own:</span>
-        ${options.slice(0, 3).map((value) => `<button type="button" data-suggestion-for="${escapeHtml(inputId)}" data-suggestion-value="${escapeHtml(value)}">${escapeHtml(value)}</button>`).join('')}
+        <span>Tap one, or type your own</span>
+        ${options.slice(0, 6).map((value) => `<button type="button" data-suggestion-for="${escapeHtml(inputId)}" data-suggestion-value="${escapeHtml(value)}">${escapeHtml(value)}</button>`).join('')}
       </div>`;
   }
 
@@ -39,7 +39,7 @@ const UI = (() => {
     if (!input || input.disabled) return;
     input.value = button.dataset.suggestionValue;
     input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.focus();
+    input.dispatchEvent(new CustomEvent('choice-picked', { bubbles: true }));
   });
 
   function toast(msg, { kind = 'info', undo, ms = 3200 } = {}) {
@@ -96,13 +96,175 @@ const UI = (() => {
       if (onReady) onReady(dialog);
     });
   }
-  const prompt = (title, value = '') => modal(`<h3>${escapeHtml(title)}</h3><input type="text" value="${escapeHtml(value)}"><div class="modal-actions"><button class="btn btn-ghost" data-cancel>Cancel</button><button class="btn btn-primary" data-ok>Save</button></div>`);
+  const prompt = (title, value = '', choices = []) => modal(`<h3>${escapeHtml(title)}</h3><input type="text" id="prompt-input" value="${escapeHtml(value)}">${suggestionButtons('prompt-input', title, choices)}<div class="modal-actions"><button class="btn btn-ghost" data-cancel>Cancel</button><button class="btn btn-primary" data-ok>Save</button></div>`);
   const passwordPrompt = (title, help) => modal(`<h3>${escapeHtml(title)}</h3>${help ? `<p class="meta">${escapeHtml(help)}</p>` : ''}<label>Passphrase<div class="password-input-wrap"><input type="password" id="password-prompt-input" autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle aria-controls="password-prompt-input" aria-label="Show password" aria-pressed="false">Show</button></div></label><div class="modal-actions"><button class="btn btn-ghost" data-cancel>Cancel</button><button class="btn btn-primary" data-ok>Continue</button></div>`);
   const confirm = (msg) => modal(`<h3>${escapeHtml(msg)}</h3><div class="modal-actions"><button class="btn btn-ghost" data-cancel>Cancel</button><button class="btn btn-danger" data-ok>Confirm</button></div>`);
   const alert = (msg) => toast(msg);
 
+  // Turn each drop-down into tappable choices. The drop-down stays as the real value.
+  function choiceSelects(form) {
+    const cleanups = [];
+    form.querySelectorAll('select').forEach((select) => {
+      const options = [...select.options];
+      const group = document.createElement('div');
+      group.className = 'choice-chips';
+      group.setAttribute('role', 'group');
+      group.setAttribute('aria-label', `${select.getAttribute('aria-label') || 'Options'} choices`);
+      const limit = options.length > 12 ? 8 : options.length;
+      const paint = () => group.querySelectorAll('[data-value]').forEach((chip) => {
+        const on = chip.dataset.value === select.value;
+        chip.classList.toggle('on', on);
+        chip.setAttribute('aria-pressed', String(on));
+        if (on) chip.hidden = false;
+      });
+      options.forEach((option, index) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.dataset.value = option.value;
+        chip.textContent = option.textContent;
+        chip.hidden = index >= limit;
+        chip.addEventListener('click', () => {
+          select.value = option.value;
+          select.dispatchEvent(new Event('change', { bubbles: true }));
+          select.dispatchEvent(new CustomEvent('choice-picked', { bubbles: true }));
+        });
+        group.appendChild(chip);
+      });
+      if (limit < options.length) {
+        const more = document.createElement('button');
+        more.type = 'button';
+        more.className = 'choice-more';
+        more.textContent = 'More…';
+        more.addEventListener('click', () => {
+          group.querySelectorAll('[data-value]').forEach((chip) => { chip.hidden = false; });
+          more.remove();
+        });
+        group.appendChild(more);
+      }
+      select.classList.add('choice-source');
+      select.after(group);
+      select.addEventListener('change', paint);
+      paint();
+      cleanups.push(() => {
+        select.removeEventListener('change', paint);
+        select.classList.remove('choice-source');
+        group.remove();
+      });
+    });
+    return () => cleanups.forEach((cleanup) => cleanup());
+  }
+
+  function showForm(form, title) {
+    const placeholder = document.createComment('form placeholder');
+    form.parentNode.insertBefore(placeholder, form);
+    const steps = Array.from(form.querySelectorAll('[data-form-step]'));
+    const originalNoValidate = form.noValidate;
+    let activeStep = 0;
+    let wizardControls;
+    let wizardSubmitHandler;
+    let removeChoices;
+    let onPicked;
+    let onEnter;
+    let backdrop;
+    const closed = modal(`
+      <h3>${escapeHtml(title)}</h3>
+      ${steps.length > 1 ? `<div class="form-wizard-progress" aria-live="polite">
+        <span data-wizard-label></span>
+        <div class="form-wizard-track" role="progressbar" aria-valuemin="1" aria-valuemax="${steps.length}" aria-valuenow="1"><span></span></div>
+      </div>` : ''}
+      <div class="form-modal-slot"></div>
+      <div class="modal-actions"><button class="btn btn-ghost" type="button" data-cancel>Cancel</button></div>
+    `, 'form-entry-modal', null, (dialog) => {
+      backdrop = dialog.closest('.modal-backdrop');
+      form.hidden = false;
+      dialog.querySelector('.form-modal-slot').appendChild(form);
+      removeChoices = choiceSelects(form);
+      if (steps.length > 1) {
+        form.noValidate = true;
+        wizardControls = document.createElement('div');
+        wizardControls.className = 'form-wizard-controls';
+        wizardControls.innerHTML = `
+          <button type="button" class="btn btn-ghost" data-wizard-back>Back</button>
+          <button type="button" class="btn btn-primary" data-wizard-next>Next</button>
+        `;
+        dialog.insertBefore(wizardControls, dialog.querySelector('.modal-actions'));
+        const label = dialog.querySelector('[data-wizard-label]');
+        const progress = dialog.querySelector('.form-wizard-track');
+        const renderStep = (index) => {
+          activeStep = index;
+          steps.forEach((step, stepIndex) => { step.hidden = stepIndex !== activeStep; });
+          label.textContent = `Step ${activeStep + 1} of ${steps.length}`;
+          progress.setAttribute('aria-valuenow', String(activeStep + 1));
+          progress.querySelector('span').style.width = `${((activeStep + 1) / steps.length) * 100}%`;
+          wizardControls.querySelector('[data-wizard-back]').disabled = activeStep === 0;
+          wizardControls.querySelector('[data-wizard-next]').hidden = activeStep === steps.length - 1;
+          // Focus a choice when there is one, so the keyboard does not cover the options.
+          const step = steps[activeStep];
+          const first = step.querySelector('.choice-chips button, .input-suggestions button')
+            || step.querySelector('input:not([type="hidden"]):not([type="checkbox"]), textarea, button');
+          if (first) first.focus();
+        };
+        const isCurrentStepValid = () => {
+          const invalid = Array.from(steps[activeStep].querySelectorAll('input, select, textarea'))
+            .find((field) => !field.disabled && !field.checkValidity());
+          if (invalid) invalid.reportValidity();
+          return !invalid;
+        };
+        const previous = () => { if (activeStep > 0) renderStep(activeStep - 1); };
+        const next = () => {
+          if (activeStep < steps.length - 1 && isCurrentStepValid()) renderStep(activeStep + 1);
+        };
+        const handleWizardSubmit = (event) => {
+          if (activeStep !== steps.length - 1 || !isCurrentStepValid()) {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+          }
+        };
+        wizardControls.querySelector('[data-wizard-back]').addEventListener('click', previous);
+        wizardControls.querySelector('[data-wizard-next]').addEventListener('click', next);
+        form.addEventListener('submit', handleWizardSubmit, true);
+        wizardSubmitHandler = handleWizardSubmit;
+        // One question on screen and one tap answers it: go straight to the next.
+        onPicked = () => {
+          const fields = steps[activeStep].querySelectorAll('input:not([type="hidden"]), select, textarea');
+          if (fields.length === 1) setTimeout(next, 120);
+        };
+        onEnter = (event) => {
+          if (event.key !== 'Enter' || event.target.tagName !== 'INPUT' || activeStep === steps.length - 1) return;
+          event.preventDefault();
+          next();
+        };
+        form.addEventListener('choice-picked', onPicked);
+        form.addEventListener('keydown', onEnter);
+        renderStep(0);
+      }
+      const firstInput = form.querySelector('input:not([type="hidden"]), select, textarea');
+      if (firstInput && steps.length < 2) firstInput.focus();
+    }).then((result) => {
+      if (result !== true) form.reset();
+      if (wizardSubmitHandler) form.removeEventListener('submit', wizardSubmitHandler, true);
+      if (onPicked) form.removeEventListener('choice-picked', onPicked);
+      if (onEnter) form.removeEventListener('keydown', onEnter);
+      removeChoices?.();
+      if (steps.length > 1) {
+        steps.forEach((step) => { step.hidden = false; });
+        form.noValidate = originalNoValidate;
+      }
+      wizardControls?.remove();
+      form.hidden = true;
+      if (placeholder.parentNode) placeholder.parentNode.insertBefore(form, placeholder);
+      placeholder.remove();
+      return result;
+    });
+    form.hidden = false;
+    return {
+      close: () => { if (backdrop && backdrop._done) backdrop._done(true); },
+      closed,
+    };
+  }
+
   function routineItemKey(kind, item) {
-    if (kind === 'tasks') return JSON.stringify([item.period, item.title.trim()]);
+    if (kind === 'tasks') return JSON.stringify([item.period, item.title.trim(), item.area || 'personal']);
     if (kind === 'workouts') {
       const exercises = (item.exercises || []).map((exercise) => [
         exercise.name, exercise.sets, exercise.reps, exercise.weight_kg ?? null,
@@ -263,68 +425,30 @@ const UI = (() => {
     (function step(t) { const k = Math.min(1, (t - t0) / ms); el.textContent = Math.round(from + (to - from) * (1 - Math.pow(1 - k, 3))); if (k < 1) requestAnimationFrame(step); })(t0);
   }
 
-  function celebrate(msg) { haptic([12, 40, 12]); confetti(28); if (msg) toast(msg, { kind: 'win' }); }
+  function celebrate(msg) { haptic([12, 40, 12]); if (msg) toast(msg, { kind: 'win' }); }
 
-  // ---- Quick add sheet (floating + button) ----
+  // ---- Quick add (floating + button): pick a card, then answer step by step ----
   function quickAdd() {
-    const previousFocus = document.activeElement;
-    const date = AppState.date;
-    const m = $(`<div class="modal-backdrop sheet"><div class="modal quick-add-modal" role="dialog" aria-modal="true" aria-labelledby="quick-add-title" aria-describedby="quick-add-date" tabindex="-1">
-      <div class="quick-add-heading"><div><h3 id="quick-add-title">Quick add</h3><p class="meta" id="quick-add-date">For ${escapeHtml(DateUtil.label(date))}</p></div><button type="button" class="icon-btn" data-quick-add-close aria-label="Close quick add">×</button></div>
-      <div class="seg" role="group" aria-label="Choose what to add"><button type="button" class="on" data-k="task" aria-pressed="true">Task</button><button type="button" data-k="exp" aria-pressed="false">Expense</button></div>
-      <form id="qa-task" class="quick-add-form"><label for="qa-title">Task name</label><input id="qa-title" list="suggestions-qa-title" placeholder="e.g., Take a short walk" maxlength="140" required>
-        ${suggestions('qa-title', 'Task name', ['Drink a glass of water', 'Take a short walk', 'Read for 10 minutes'])}
-        <label for="qa-period">When?</label><select id="qa-period"><option value="AM">Morning</option><option value="PM">Afternoon / evening</option></select>
-        <label for="qa-pts">Points (10 by default)</label><input id="qa-pts" type="number" value="10" min="1" max="100">
-        <small class="meta">Points affect how much this task contributes to your daily progress score. Keep 10 if you’re unsure.</small>
-        <button class="btn btn-primary btn-block">Add task</button></form>
-      <form id="qa-exp" class="quick-add-form hidden"><label for="qa-etitle">What was the expense?</label><input id="qa-etitle" list="suggestions-qa-etitle" placeholder="e.g., Lunch" required>
-        ${suggestions('qa-etitle', 'Expense name', ['Coffee', 'Groceries', 'Public transport'])}
-        <label for="qa-amt">Amount (₱)</label><input id="qa-amt" type="number" step="0.01" min="0" placeholder="0.00" required>
-        <button class="btn btn-primary btn-block">Log expense</button></form></div></div>`);
-    document.body.appendChild(m);
-    requestAnimationFrame(() => m.classList.add('open'));
-    const close = () => {
-      m.classList.remove('open');
-      setTimeout(() => {
-        m.remove();
-        if (previousFocus && previousFocus.isConnected) previousFocus.focus();
-      }, 200);
-      document.removeEventListener('keydown', onKeydown);
-    };
-    const onKeydown = (event) => {
-      if (event.key === 'Escape') close();
-      if (event.key === 'Tab') {
-        const focusable = [...m.querySelectorAll('button:not(:disabled), input:not(:disabled), select:not(:disabled)')]
-          .filter((element) => element.getClientRects().length);
-        const first = focusable[0], last = focusable[focusable.length - 1];
-        if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
-        else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
-      }
-    };
-    document.addEventListener('keydown', onKeydown);
-    m.addEventListener('click', (e) => { if (e.target === m) close(); });
-    m.querySelector('[data-quick-add-close]').addEventListener('click', close);
-    m.querySelectorAll('.seg button').forEach((b) => b.onclick = () => {
-      m.querySelectorAll('.seg button').forEach((x) => {
-        x.classList.toggle('on', x === b);
-        x.setAttribute('aria-pressed', String(x === b));
-      });
-      m.querySelector('#qa-task').classList.toggle('hidden', b.dataset.k !== 'task');
-      m.querySelector('#qa-exp').classList.toggle('hidden', b.dataset.k !== 'exp');
-      m.querySelector(b.dataset.k === 'task' ? '#qa-title' : '#qa-etitle').focus();
+    const choices = [
+      ['circle-check', 'Task', '/tasks', `[data-open-task="${new Date().getHours() < 12 ? 'AM' : 'PM'}"]`],
+      ['wallet', 'Money', '/money', '[data-open-transaction]'],
+      ['activity', 'Activity', '/body', '[data-open-workout]', () => PageBody.setTab('workouts')],
+      ['utensils', 'Meal', '/body', '[data-open-meal]', () => PageBody.setTab('diet')],
+      ['calendar-days', 'Plan', '/schedule', '[data-open-agenda]'],
+      ['target', 'Goal', '/goals', '[data-open-goal]'],
+    ];
+    modal(`<h3>What would you like to add?</h3>
+      <p class="meta">For ${escapeHtml(DateUtil.label(AppState.date))}</p>
+      <div class="card-grid">${choices.map(([icon, label], index) => `
+        <button type="button" class="choice-card" data-add-kind="${index}"><span class="choice-icon">${Icons.get(icon)}</span><strong>${label}</strong></button>`).join('')}
+      </div>
+      <div class="modal-actions"><button type="button" class="btn btn-ghost" data-cancel>Cancel</button></div>`, 'quick-add-modal', null, (dialog) => {
+      dialog.querySelectorAll('[data-add-kind]').forEach((button) => button.addEventListener('click', () => {
+        const [, , path, selector, before] = choices[Number(button.dataset.addKind)];
+        dialog.closest('.modal-backdrop')._done(true);
+        Cards.goAndPress(path, selector, before);
+      }));
     });
-    m.querySelector('#qa-title').focus();
-    m.querySelector('#qa-task').onsubmit = async (e) => {
-      e.preventDefault();
-      await Api.post('/tasks', { task_date: date, period: m.querySelector('#qa-period').value, title: m.querySelector('#qa-title').value.trim(), points: Number(m.querySelector('#qa-pts').value) || 10 });
-      close(); haptic(); toast('Task added'); window.renderRoute();
-    };
-    m.querySelector('#qa-exp').onsubmit = async (e) => {
-      e.preventDefault();
-      await Api.post('/money', { expense_date: date, title: m.querySelector('#qa-etitle').value.trim(), amount: Number(m.querySelector('#qa-amt').value), category: 'other', kind: 'expense' });
-      close(); haptic(); toast('Expense logged'); window.renderRoute();
-    };
   }
 
   // Celebrate automatically whenever something gets completed.
@@ -493,7 +617,7 @@ const UI = (() => {
     });
   }
 
-  return { movePill, toast, prompt, passwordPrompt, confirm, confirmRoutineApply, alert, confetti, countUp, celebrate, haptic, quickAdd, routineWeekPlanner, wireRoutineWeek, queueReview, suggestions, suggestionButtons };
+  return { movePill, toast, prompt, passwordPrompt, confirm, confirmRoutineApply, alert, confetti, countUp, celebrate, haptic, quickAdd, routineWeekPlanner, wireRoutineWeek, queueReview, suggestions, suggestionButtons, showForm };
 })();
 window.addEventListener('offline', () => UI.toast('You’re offline — supported changes are saved on this device until they can sync.', { ms: 5000 }));
 window.addEventListener('online', () => UI.toast('Back online', { kind: 'win' }));

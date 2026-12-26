@@ -2,25 +2,22 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { buildAvailabilitySummary, countItemsByDate, getWeekDates, isDateKey } = require('../public/js/pages/schedule');
 
-test('seven-day strip starts at the selected date across month and year boundaries', () => {
-  assert.deepEqual(getWeekDates('2026-11-10'), [
-    '2026-11-10',
-    '2026-11-11',
-    '2026-11-12',
-    '2026-11-13',
-    '2026-11-14',
-    '2026-11-15',
-    '2026-11-16',
-  ]);
-  assert.deepEqual(getWeekDates('2027-01-01'), [
-    '2027-01-01',
-    '2027-01-02',
-    '2027-01-03',
-    '2027-01-04',
-    '2027-01-05',
-    '2027-01-06',
-    '2027-01-07',
-  ]);
+test('week strip stays Monday to Sunday whichever day is selected', () => {
+  const week = ['2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02', '2027-01-03'];
+  for (const selected of week) assert.deepEqual(getWeekDates(selected), week);
+});
+
+test('week title counts weeks by the month that holds the Thursday', () => {
+  global.DateUtil = {
+    today: () => '2026-12-26',
+    addDays: (key, n) => new Date(Date.parse(key) + n * 864e5).toISOString().slice(0, 10),
+    weekStart: (key) => global.DateUtil.addDays(key, -((new Date(key).getUTCDay() + 6) % 7)),
+  };
+  const { title } = require('../public/js/week-strip');
+  assert.equal(title('2026-11-30'), '1st Week, December');
+  assert.equal(title('2027-01-01'), '5th Week, December');
+  assert.equal(title('2027-01-04'), '1st Week, January 2027');
+  delete global.DateUtil;
 });
 
 test('date picker accepts valid dates and rejects malformed or impossible dates', () => {

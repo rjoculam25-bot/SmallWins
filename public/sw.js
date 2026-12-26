@@ -1,13 +1,13 @@
 // Offline app shell + background-sync wake-up for Small Wins.
 // Private API data lives in IndexedDB (see api.js); this worker only caches app files.
 
-const CACHE = 'selfup-v34';
+const CACHE = 'selfup-v42';
 const SHELL = ['/', '/index.html', '/manifest.json', '/privacy.html',
-  '/css/style.css', '/vendor/chart.umd.js',
+  '/css/style.css', '/css/theme.css', '/js/icons.js', '/js/polish.js', '/fonts/source-sans-3-latin-400-normal.woff2', '/fonts/source-sans-3-latin-ext-400-normal.woff2', '/fonts/source-sans-3-latin-600-normal.woff2', '/fonts/source-sans-3-latin-ext-600-normal.woff2', '/fonts/source-sans-3-latin-700-normal.woff2', '/fonts/source-sans-3-latin-ext-700-normal.woff2', '/fonts/source-serif-4-latin-600-normal.woff2', '/fonts/source-serif-4-latin-ext-600-normal.woff2', '/fonts/source-serif-4-latin-700-normal.woff2', '/fonts/source-serif-4-latin-ext-700-normal.woff2', '/vendor/chart.umd.js',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-192.png', '/icons/maskable-512.png',
   '/icons/apple-touch-icon.png',
-  '/js/theme-init.js', '/js/api.js', '/js/ui.js', '/js/push.js', '/js/install.js', '/js/backup-crypto.js', '/js/app.js', '/js/ical-import.js',
-  '/js/pages/dashboard.js', '/js/pages/tasks.js', '/js/pages/money.js', '/js/pages/body.js',
+  '/js/theme-init.js', '/js/api.js', '/js/ui.js', '/js/push.js', '/js/install.js', '/js/backup-crypto.js', '/js/cards.js', '/js/app.js', '/js/ical-import.js',
+  '/js/week-strip.js', '/js/pages/dashboard.js', '/js/pages/tasks.js', '/js/pages/money.js', '/js/pages/body.js',
   '/js/pages/schedule.js', '/js/pages/stats.js', '/js/pages/goals.js', '/js/pages/settings.js'];
 
 self.addEventListener('install', (event) => {
@@ -40,9 +40,12 @@ self.addEventListener('fetch', (event) => {
       return response;
     }).catch(() => null);
 
-    if (cached) { event.waitUntil(refresh); return cached; }
-    const response = await refresh;
-    if (response) return response;
+    // Newest files first, so updates show at once; the saved copy covers offline and slow networks.
+    event.waitUntil(refresh);
+    const slow = new Promise((resolve) => setTimeout(resolve, 3000, null));
+    const response = await (cached ? Promise.race([refresh, slow]) : refresh);
+    if (response && (response.ok || !cached)) return response;
+    if (cached) return cached;
     if (req.mode === 'navigate') {
       const shell = await cache.match('/index.html') || await cache.match('/');
       if (shell) return shell;

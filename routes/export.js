@@ -6,7 +6,7 @@ const { todayKey } = require('../utils/date');
 const router = express.Router();
 router.use(requireAuth);
 
-const EXPORT_VERSION = 11;
+const EXPORT_VERSION = 12;
 
 // GET /api/export -> every row the user has ever logged, as one JSON file.
 // Meant for personal backup/portability, not as a general-purpose API.
@@ -15,11 +15,11 @@ const EXPORT_VERSION = 11;
 router.get('/', async (req, res) => {
   const userId = req.userId;
   const q = (sql) => pool.query(sql, [userId]).then((r) => r.rows);
-  const [user, tasks, expenses, budgets, monthlyAllowances, recurringBills, billOccurrences, savingsFunds, savingsEntries, recovery, workouts, diet, schedule, goals, reflections, weeklyPlans, focusCheckins, scoringPreferences, templates, milestones] = await Promise.all([
+  const [user, tasks, expenses, budgets, monthlyAllowances, recurringBills, billOccurrences, savingsFunds, savingsEntries, recovery, workouts, diet, schedule, goals, reflections, weeklyPlans, focusCheckins, scoringPreferences, templates, milestones, recurringTasks] = await Promise.all([
     pool.query('SELECT id, name, username, email, avatar_data AS avatar, created_at FROM users WHERE id = $1', [userId]),
-    q(`SELECT to_char(task_date, 'YYYY-MM-DD') AS task_date, period, title, done, points
+    q(`SELECT to_char(task_date, 'YYYY-MM-DD') AS task_date, period, title, area, done, points
          FROM tasks WHERE user_id = $1 ORDER BY task_date, period, id`),
-    q(`SELECT to_char(e.expense_date, 'YYYY-MM-DD') AS expense_date, e.title, e.category, e.amount, e.kind,
+    q(`SELECT to_char(e.expense_date, 'YYYY-MM-DD') AS expense_date, e.title, e.category, e.scope, e.amount, e.kind,
               b.export_key::text AS bill_key, to_char(e.bill_month, 'YYYY-MM-DD') AS bill_month
          FROM expenses e LEFT JOIN recurring_bills b ON b.id = e.recurring_bill_id
         WHERE e.user_id = $1 ORDER BY e.expense_date, e.id`),
@@ -28,10 +28,10 @@ router.get('/', async (req, res) => {
     q(`SELECT to_char(allowance_month, 'YYYY-MM-DD') AS allowance_month, amount
          FROM monthly_allowances WHERE user_id = $1 ORDER BY allowance_month`),
     q(`SELECT export_key::text AS export_key, to_char(start_month, 'YYYY-MM-DD') AS start_month,
-              title, category, amount, due_day, status
+              title, category, scope, amount, due_day, status
          FROM recurring_bills WHERE user_id = $1 ORDER BY id`),
     q(`SELECT b.export_key::text AS bill_key, to_char(o.bill_month, 'YYYY-MM-DD') AS bill_month,
-              to_char(o.due_date, 'YYYY-MM-DD') AS due_date, o.title, o.category, o.amount,
+              to_char(o.due_date, 'YYYY-MM-DD') AS due_date, o.title, o.category, o.scope, o.amount,
               o.status, o.paid_at
          FROM bill_occurrences o JOIN recurring_bills b ON b.id = o.bill_id
         WHERE o.user_id = $1 ORDER BY o.bill_month, o.due_date, o.id`),
@@ -62,6 +62,8 @@ router.get('/', async (req, res) => {
          FROM scoring_preferences WHERE user_id = $1`),
     q(`SELECT name, kind, items FROM routine_templates WHERE user_id = $1 ORDER BY id`),
     q(`SELECT milestone_key, label, achieved_at FROM achievement_milestones WHERE user_id = $1 ORDER BY achieved_at`),
+    q(`SELECT title, period, points, weekdays, area, to_char(start_date, 'YYYY-MM-DD') AS start_date
+         FROM recurring_tasks WHERE user_id = $1 ORDER BY id`),
   ]);
 
   res.setHeader('Content-Disposition', `attachment; filename="selfup-export-${todayKey()}.json"`);
@@ -88,6 +90,7 @@ router.get('/', async (req, res) => {
     scoring_preferences: scoringPreferences,
     templates,
     milestones,
+    recurring_tasks: recurringTasks,
   });
 });
 
@@ -143,16 +146,17 @@ const IMPORTERS = [
         ? r.export_key
         : null;
       const title = asStr(r.title, 140), category = asStr(r.category, 60), amount = asNum(r.amount);
+      const scope = ['personal', 'business'].includes(r.scope) ? r.scope : 'personal';
       const dueDay = asInt(r.due_day);
       const status = ['active', 'inactive', 'finished'].includes(r.status) ? r.status : null;
       const startMonth = r.start_month == null ? todayKey().slice(0, 7) + '-01' : asDate(r.start_month);
       return key && startMonth && startMonth.endsWith('-01') && title && category && amount !== null && amount > 0 &&
         Number.isInteger(dueDay) && dueDay >= 1 && dueDay <= 31 && status
-        ? [key, startMonth, title, category, amount, dueDay, status]
+        ? [key, startMonth, title, category, scope, amount, dueDay, status]
         : null;
     },
-    sql: `INSERT INTO recurring_bills (user_id, export_key, start_month, title, category, amount, due_day, status)
-          VALUES ($1::int, $2::uuid, $3::date, $4::text, $5::text, $6::numeric, $7::int, $8::text)
+    sql: `INSERT INTO recurring_bills (user_id, export_key, start_month, title, category, scope, amount, due_day, status)
+          VALUES ($1::int, $2::uuid, $3::date, $4::text, $5::text, $6::text, $7::numeric, $8::int, $9::text)
           ON CONFLICT (user_id, export_key) DO NOTHING`,
   },
   {
@@ -216,36 +220,56 @@ const IMPORTERS = [
     prepare: (r) => {
       const date = asDate(r.task_date), title = asStr(r.title, 140);
       if (!date || !title || !['AM', 'PM'].includes(r.period)) return null;
-      return [date, r.period, title, Boolean(r.done), asInt(r.points, 10)];
+      const area = ['personal', 'work', 'business', 'health', 'learning', 'home'].includes(r.area) ? r.area : 'personal';
+      return [date, r.period, title, area, Boolean(r.done), asInt(r.points, 10)];
     },
-    sql: `INSERT INTO tasks (user_id, task_date, period, title, done, points)
-          SELECT $1::int, $2::date, $3::text, $4::text, $5::boolean, $6::int
-          WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE user_id = $1 AND task_date = $2::date AND period = $3::text AND title = $4::text)`,
+    sql: `INSERT INTO tasks (user_id, task_date, period, title, area, done, points)
+          SELECT $1::int, $2::date, $3::text, $4::text, $5::text, $6::boolean, $7::int
+          WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE user_id = $1 AND task_date = $2::date AND period = $3::text AND title = $4::text AND area = $5::text)`,
+  },
+  {
+    key: 'recurring_tasks',
+    prepare: (r) => {
+      const title = asStr(r.title, 140), startDate = r.start_date == null ? todayKey() : asDate(r.start_date);
+      const area = ['personal', 'work', 'business', 'health', 'learning', 'home'].includes(r.area) ? r.area : 'personal';
+      const weekdays = Array.isArray(r.weekdays) ? [...new Set(r.weekdays.map(Number))] : null;
+      if (!title || !['AM', 'PM'].includes(r.period) || !startDate ||
+          !weekdays || !weekdays.length || weekdays.some((day) => !Number.isInteger(day) || day < 0 || day > 6)) return null;
+      return [title, r.period, asInt(r.points, 10), weekdays, startDate, area];
+    },
+    sql: `INSERT INTO recurring_tasks (user_id, title, period, points, weekdays, start_date, area)
+          SELECT $1::int, $2::text, $3::text, $4::int, $5::integer[], $6::date, $7::text
+          WHERE NOT EXISTS (
+            SELECT 1 FROM recurring_tasks
+             WHERE user_id = $1 AND title = $2::text AND period = $3::text
+               AND weekdays = $5::integer[] AND start_date = $6::date AND area = $7::text
+          )`,
   },
   {
     key: 'expenses',
     prepare: (r) => {
       const date = asDate(r.expense_date), title = asStr(r.title, 140), amount = asNum(r.amount);
       if (!date || !title || amount === null) return null;
+      const scope = ['personal', 'business'].includes(r.scope) ? r.scope : 'personal';
       const billKey = r.bill_key == null ? null :
         (typeof r.bill_key === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(r.bill_key) ? r.bill_key : null);
       const billMonth = r.bill_month == null ? null : asDate(r.bill_month);
       if ((r.bill_key != null && !billKey) || (r.bill_month != null && (!billMonth || !billKey))) return null;
-      return [date, title, asStr(r.category, 60) || 'other', amount, r.kind === 'income' ? 'income' : 'expense', billKey, billMonth];
+      return [date, title, asStr(r.category, 60) || 'other', scope, amount, r.kind === 'income' ? 'income' : 'expense', billKey, billMonth];
     },
-    sql: `INSERT INTO expenses (user_id, expense_date, title, category, amount, kind, recurring_bill_id, bill_month)
-          SELECT $1::int, $2::date, $3::text, $4::text, $5::numeric, $6::text,
-                 (SELECT id FROM recurring_bills WHERE user_id = $1 AND export_key = $7::uuid), $8::date
+    sql: `INSERT INTO expenses (user_id, expense_date, title, category, scope, amount, kind, recurring_bill_id, bill_month)
+          SELECT $1::int, $2::date, $3::text, $4::text, $5::text, $6::numeric, $7::text,
+                 (SELECT id FROM recurring_bills WHERE user_id = $1 AND export_key = $8::uuid), $9::date
           WHERE NOT EXISTS (
             SELECT 1 FROM expenses
              WHERE user_id = $1
                AND (
-                 ($7::uuid IS NOT NULL AND recurring_bill_id =
-                   (SELECT id FROM recurring_bills WHERE user_id = $1 AND export_key = $7::uuid)
-                   AND bill_month = $8::date)
+                 ($8::uuid IS NOT NULL AND recurring_bill_id =
+                   (SELECT id FROM recurring_bills WHERE user_id = $1 AND export_key = $8::uuid)
+                   AND bill_month = $9::date)
                  OR
-                 ($7::uuid IS NULL AND expense_date = $2::date AND title = $3::text
-                   AND amount = $5::numeric AND kind = $6::text
+                 ($8::uuid IS NULL AND expense_date = $2::date AND title = $3::text
+                   AND amount = $6::numeric AND kind = $7::text
                    AND recurring_bill_id IS NULL AND bill_month IS NULL)
                )
           )`,
@@ -257,23 +281,24 @@ const IMPORTERS = [
         /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(r.bill_key) ? r.bill_key : null;
       const month = asDate(r.bill_month), dueDate = asDate(r.due_date);
       const title = asStr(r.title, 140), category = asStr(r.category, 60), amount = asNum(r.amount);
+      const scope = ['personal', 'business'].includes(r.scope) ? r.scope : 'personal';
       const status = ['unpaid', 'paid'].includes(r.status) ? r.status : null;
       const paidAt = status === 'paid' ? asTimestamp(r.paid_at) : null;
       return billKey && month && month.endsWith('-01') && dueDate && title && category &&
         amount !== null && amount > 0 && status && (status !== 'paid' || paidAt)
-        ? [billKey, month, dueDate, title, category, amount, status, paidAt]
+        ? [billKey, month, dueDate, title, category, scope, amount, status, paidAt]
         : null;
     },
     sql: `INSERT INTO bill_occurrences
-            (user_id, bill_id, bill_month, due_date, title, category, amount, status, paid_at, expense_id)
+            (user_id, bill_id, bill_month, due_date, title, category, scope, amount, status, paid_at, expense_id)
           SELECT $1::int,
                  (SELECT id FROM recurring_bills WHERE user_id = $1 AND export_key = $2::uuid),
-                 $3::date, $4::date, $5::text, $6::text, $7::numeric, $8::text, $9::timestamptz,
+                 $3::date, $4::date, $5::text, $6::text, $7::text, $8::numeric, $9::text, $10::timestamptz,
                  (SELECT e.id FROM expenses e
                     JOIN recurring_bills b ON b.id = e.recurring_bill_id
                    WHERE e.user_id = $1 AND b.export_key = $2::uuid AND e.bill_month = $3::date)
           WHERE EXISTS (SELECT 1 FROM recurring_bills WHERE user_id = $1 AND export_key = $2::uuid)
-            AND ($8::text = 'unpaid' OR EXISTS (
+            AND ($9::text = 'unpaid' OR EXISTS (
               SELECT 1 FROM expenses e JOIN recurring_bills b ON b.id = e.recurring_bill_id
                WHERE e.user_id = $1 AND b.export_key = $2::uuid AND e.bill_month = $3::date
             ))
@@ -426,15 +451,20 @@ const PREVIEW_QUERIES = {
     SELECT 1 FROM bill_occurrences o JOIN recurring_bills b ON b.id=o.bill_id
      WHERE o.user_id=$1 AND b.export_key=$2::uuid AND o.bill_month=$3::date
   ) AS already_exists`,
-  tasks: `SELECT EXISTS (SELECT 1 FROM tasks WHERE user_id=$1 AND task_date=$2::date AND period=$3::text AND title=$4::text) AS already_exists`,
+  tasks: `SELECT EXISTS (SELECT 1 FROM tasks WHERE user_id=$1 AND task_date=$2::date AND period=$3::text AND title=$4::text AND area=$5::text) AS already_exists`,
+  recurring_tasks: `SELECT EXISTS (
+    SELECT 1 FROM recurring_tasks
+     WHERE user_id=$1 AND title=$2::text AND period=$3::text AND points=$4::int
+       AND weekdays=$5::integer[] AND start_date=$6::date AND area=$7::text
+  ) AS already_exists`,
   expenses: `SELECT EXISTS (
     SELECT 1 FROM expenses
      WHERE user_id=$1 AND (
-       ($7::uuid IS NOT NULL AND recurring_bill_id =
-         (SELECT id FROM recurring_bills WHERE user_id=$1 AND export_key=$7::uuid) AND bill_month=$8::date)
+       ($8::uuid IS NOT NULL AND recurring_bill_id =
+         (SELECT id FROM recurring_bills WHERE user_id=$1 AND export_key=$8::uuid) AND bill_month=$9::date)
        OR
-       ($7::uuid IS NULL AND expense_date=$2::date AND title=$3::text AND amount=$5::numeric
-         AND kind=$6::text AND recurring_bill_id IS NULL AND bill_month IS NULL)
+       ($8::uuid IS NULL AND expense_date=$2::date AND title=$3::text AND amount=$6::numeric
+         AND kind=$7::text AND recurring_bill_id IS NULL AND bill_month IS NULL)
      )
   ) AS already_exists`,
   budgets: `SELECT daily_limit FROM budgets WHERE user_id=$1 AND budget_date=$2::date`,

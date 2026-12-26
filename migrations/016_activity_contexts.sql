@@ -1,0 +1,14 @@
+ALTER TABLE tasks
+  ADD COLUMN IF NOT EXISTS area TEXT NOT NULL DEFAULT 'personal';
+
+ALTER TABLE recurring_tasks
+  ADD COLUMN IF NOT EXISTS area TEXT NOT NULL DEFAULT 'personal';
+
+ALTER TABLE expenses
+  ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'personal';
+
+ALTER TABLE recurring_bills
+  ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'personal';
+
+ALTER TABLE bill_occurrences
+  ADD COLUMN IF NOT EXISTS scope TEXT NOT NULL DEFAULT 'personal';

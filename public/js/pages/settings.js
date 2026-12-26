@@ -42,6 +42,7 @@ const PageSettings = (() => {
       ['schedule', 'Agenda'],
       ['money', 'Money'],
     ];
+    const selectedMobileNav = new Set(window.MobileNav.getSelected());
     const weightOptions = (selected) => [
       [0, 'Exclude'],
       [1, 'Normal'],
@@ -50,8 +51,8 @@ const PageSettings = (() => {
     ].map(([value, label]) => `<option value="${value}" ${Number(selected) === value ? 'selected' : ''}>${label}</option>`).join('');
 
     return `
-      <div class="section-label">Install on your phone</div>
-      <div class="panel">
+      <div class="settings-cards-host"></div>
+      <div class="panel" data-settings="install">
         <p class="meta">Choose the version that matches where you want your data stored.</p>
         <p><strong>Hosted account:</strong> use the hosted HTTPS address on your devices. Previously opened data is saved on each device for offline viewing; supported changes sync to the hosted account when you reconnect. Devices do not share unsynced offline changes.</p>
         <p><strong>Local Windows app:</strong> uses a separate database on this computer and works without internet while the app and database are running. It does not automatically sync with your hosted account or phone.</p>
@@ -63,8 +64,7 @@ const PageSettings = (() => {
           : 'This device has not yet connected to your hosted account.'}</p>
       </div>
 
-      <div class="section-label">Streak &amp; badges</div>
-      <div class="panel">
+      <div class="panel" data-settings="badges">
         <div class="streak-row">
           <div class="streak-flame status-icon" style="color:var(--great)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5c2.3 2.8 3.8 4.8 3.8 7.1A4.1 4.1 0 0 1 7.7 14c0-2.4 1.5-4.4 4.3-7.1Z"/><path d="M10.8 14.8c.7 1.7 2.1 2.7 3.9 3.3"/></svg>
@@ -83,8 +83,7 @@ const PageSettings = (() => {
       </div>
 
       ${(totals.milestones || []).length ? `
-        <div class="section-label">Milestone history</div>
-        <div class="panel">
+        <div class="panel" data-settings="history">
           ${totals.milestones.map((m) => `
             <div class="list-item">
               <span class="milestone-icon" aria-hidden="true">${m.icon}</span>
@@ -96,8 +95,7 @@ const PageSettings = (() => {
         </div>
       ` : ''}
 
-      <div class="section-label">Reminders</div>
-      <div class="panel">
+      <div class="panel" data-settings="reminders">
         ${!pushConfigured ? `
           <p class="empty-state" style="text-align:left">Push notifications aren't configured on this server yet (needs VAPID keys). Everything else below still saves your preferences for when it's enabled.</p>
         ` : perm === 'unsupported' ? `
@@ -199,16 +197,26 @@ const PageSettings = (() => {
         </form>
       </div>
 
-      <div class="section-label">Appearance</div>
-      <div class="panel">
+      <div class="panel" data-settings="appearance">
         <label class="toggle-row">
           <input type="checkbox" id="theme-toggle" ${document.documentElement.dataset.theme === 'light' ? 'checked' : ''}>
           <span class="reminder-switch"><span class="status-icon" style="color:var(--great)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4.5"/><path d="M12 2.5v2.2M12 19.3v2.2M4.7 4.7l1.6 1.6M17.7 17.7l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.7 19.3l1.6-1.6M17.7 6.3l1.6-1.6"/></svg></span>Light mode</span>
         </label>
+        <div class="mobile-nav-preferences">
+          <h3>Phone quick-access tabs</h3>
+          <p class="meta">Home stays in place. Choose up to three sections for your bottom bar; the rest stay available in More.</p>
+          <div class="mobile-nav-options">
+            ${window.MobileNav.options.map(({ route, label }) => `
+              <label class="mobile-nav-option" for="mobile-nav-${route.slice(1)}">
+                <input type="checkbox" id="mobile-nav-${route.slice(1)}" data-mobile-nav-route="${route}" ${selectedMobileNav.has(route) ? 'checked' : ''}>
+                <span>${label}</span>
+              </label>`).join('')}
+          </div>
+          <p class="meta" id="mobile-nav-status" aria-live="polite">${selectedMobileNav.size} of 3 selected. Saved on this device.</p>
+        </div>
       </div>
 
-      <div class="section-label">Account</div>
-      <div class="panel">
+      <div class="panel" data-settings="account">
         <div class="profile-picture-row">
           <div class="profile-picture-preview" id="profile-picture-preview" aria-label="Profile picture preview">
             <img id="profile-picture-preview-image" class="${profile.avatar ? '' : 'hidden'}" src="${profile.avatar ? escapeHtml(profile.avatar) : ''}" alt="Profile picture preview">
@@ -238,8 +246,7 @@ const PageSettings = (() => {
         </form>
       </div>
 
-      <div class="section-label">Personal scoring</div>
-      <div class="panel">
+      <div class="panel" data-settings="scoring">
         <p class="rating-sub" style="margin:0 0 12px">Choose how much each area contributes to your daily score. Treat it as a guide, not a grade; you can leave areas out. Changes recalculate past scores and streaks, while earned milestones stay in your history. At least one area must be included.</p>
         <form id="scoring-form">
           ${scoringAreas.map(([key, label]) => `
@@ -252,8 +259,7 @@ const PageSettings = (() => {
         </form>
       </div>
 
-      <div class="section-label">Change password</div>
-      <div class="panel">
+      <div class="panel" data-settings="password">
         <form id="password-form">
           <label>Current password<div class="password-input-wrap"><input type="password" id="pw-current" required autocomplete="current-password"><button type="button" class="password-toggle" data-password-toggle aria-controls="pw-current" aria-label="Show password" aria-pressed="false">Show</button></div></label>
           <label>New password<div class="password-input-wrap"><input type="password" id="pw-new" required minlength="12" autocomplete="new-password"><button type="button" class="password-toggle" data-password-toggle aria-controls="pw-new" aria-label="Show password" aria-pressed="false">Show</button></div></label>
@@ -263,8 +269,7 @@ const PageSettings = (() => {
         </form>
       </div>
 
-      <div class="section-label">Your data</div>
-      <div class="panel">
+      <div class="panel" data-settings="data">
         <div class="data-location" id="data-location">
           <strong>${['localhost', '127.0.0.1', '::1', '[::1]'].includes(window.location.hostname) ? 'Stored on this computer' : 'Stored in your online account'}</strong>
           <p class="rating-sub" style="margin:4px 0 12px">${['localhost', '127.0.0.1', '::1', '[::1]'].includes(window.location.hostname)
@@ -299,8 +304,7 @@ const PageSettings = (() => {
         </div>
       </div>
 
-      <div class="section-label">Sharing privacy</div>
-      <div class="panel">
+      <div class="panel" data-settings="sharing">
         <label class="toggle-row">
           <input type="checkbox" id="sharing-toggle" ${localStorage.getItem('selfup_sharing_enabled') !== 'false' ? 'checked' : ''}>
           <span class="reminder-switch"><span class="status-icon" style="color:var(--money)"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="m8.2 11 7.6-4.7M8.2 13l7.6 4.7"/></svg></span>Allow achievement sharing</span>
@@ -308,7 +312,7 @@ const PageSettings = (() => {
         <p class="rating-sub" style="margin:8px 0 0">When disabled, the dashboard keeps your progress private and hides sharing actions.</p>
       </div>
 
-      <div class="panel">
+      <div class="panel card-source">
         <button class="btn btn-ghost btn-block" id="settings-logout" type="button">Log out</button>
       </div>
     `;
@@ -396,13 +400,36 @@ const PageSettings = (() => {
       localStorage.setItem('selfup_theme', theme);
     });
 
+    const mobileNavInputs = [...el.querySelectorAll('[data-mobile-nav-route]')];
+    const mobileNavStatus = el.querySelector('#mobile-nav-status');
+    mobileNavInputs.forEach((input) => {
+      input.addEventListener('change', () => {
+        const selected = mobileNavInputs
+          .filter((option) => option.checked)
+          .map((option) => option.dataset.mobileNavRoute);
+        if (selected.length > 3) {
+          input.checked = false;
+          mobileNavStatus.textContent = 'Choose up to three sections. Your tabs have not changed.';
+          return;
+        }
+        try {
+          window.MobileNav.setSelected(selected);
+          mobileNavStatus.textContent = `${selected.length} of 3 selected. Saved on this device.`;
+        } catch (error) {
+          input.checked = !input.checked;
+          mobileNavStatus.textContent = error.message;
+        }
+      });
+    });
+
     el.querySelector('#sharing-toggle').addEventListener('change', (e) => {
       localStorage.setItem('selfup_sharing_enabled', String(e.target.checked));
     });
 
     el.querySelector('#clear-local-data').addEventListener('click', async () => {
       if (!await UI.confirm('Clear local theme, sharing, and planning preferences? Your server data will remain safe.')) return;
-      ['selfup_theme', 'selfup_sharing_enabled', 'selfup_next_week_focus'].forEach((key) => localStorage.removeItem(key));
+      ['selfup_theme', 'selfup_sharing_enabled', 'selfup_next_week_focus', 'selfup_mobile_shortcuts'].forEach((key) => localStorage.removeItem(key));
+      window.MobileNav.reset();
       UI.alert('Local preferences cleared.');
       render(el);
     });

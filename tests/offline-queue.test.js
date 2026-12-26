@@ -62,6 +62,7 @@ test('offline queue shows pending changes, remaps ids, and skips rejected change
     const day = DateUtil.today();
     const existing = await Api.post('/tasks', { task_date: day, period: 'AM', title: 'Existing', points: 10 });
     await Api.get(`/tasks?date=${day}`); // saves an offline copy
+    await Api.refreshLocalCopy();
     const accountCopy = await Api.get('/export');
     assert.ok(accountCopy.tasks.some((task) => task.title === 'Existing'));
 

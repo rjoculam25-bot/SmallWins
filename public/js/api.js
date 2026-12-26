@@ -56,6 +56,7 @@ const Api = (() => {
   const NEVER_CACHE = /^\/(export|offline-copy)(\/|\?|$)/;
   let flushing = null;
   let localCopySyncing = null;
+  let localCopyNext = null;
   let localCopyRefreshTimer = null;
   let offlineCacheWarningShown = false;
 
@@ -109,10 +110,9 @@ const Api = (() => {
     return withAccountStore('readonly', (store) => store.get(String(userId)));
   }
 
-  async function saveLocalCopy(userId, data, token = getToken()) {
+  async function saveLocalCopy(userId, data, token = getToken(), savedAt = Date.now()) {
     const user = getUser();
     if (getToken() !== token || !user || String(user.id) !== String(userId)) return null;
-    const savedAt = Date.now();
     await withAccountStore('readwrite', (store) => store.put({
       id: String(userId),
       userId: String(userId),
@@ -141,14 +141,14 @@ const Api = (() => {
     return withResponseStore('readonly', (store) => store.get(responseCacheId(userId, path)));
   }
 
-  async function cacheResponse(userId, path, data) {
+  async function cacheResponse(userId, path, data, savedAt = Date.now()) {
     try {
       await withResponseStore('readwrite', (store) => store.put({
         id: responseCacheId(userId, path),
         userId,
         path,
         data,
-        savedAt: Date.now(),
+        savedAt,
       }));
     } catch (error) {
       if (!offlineCacheWarningShown && typeof UI !== 'undefined') {
@@ -181,9 +181,20 @@ const Api = (() => {
       const cached = await readLocalCopy(userId);
       if (cached && Date.now() - cached.savedAt < maxAgeMs) return { synced: false, savedAt: cached.savedAt };
     }
-    if (localCopySyncing) return localCopySyncing;
+    if (localCopySyncing) {
+      if (maxAgeMs > 0) return localCopySyncing;
+      // The running download may have started before the latest change, so fetch once more after it.
+      if (!localCopyNext) {
+        localCopyNext = localCopySyncing.catch(() => {}).then(() => {
+          localCopyNext = null;
+          return refreshLocalCopy();
+        });
+      }
+      return localCopyNext;
+    }
 
     localCopySyncing = (async () => {
+      const requestedAt = Date.now();
       const response = await fetch('/api/offline-copy', {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
@@ -202,7 +213,7 @@ const Api = (() => {
       if (!data || !data.account || !Array.isArray(data.tasks)) {
         throw new Error('The server returned an invalid account copy.');
       }
-      const savedAt = await saveLocalCopy(userId, data, token);
+      const savedAt = await saveLocalCopy(userId, data, token, requestedAt);
       if (!savedAt) return { synced: false, sessionChanged: true };
       markLastSync();
       return { synced: true, savedAt };
@@ -311,6 +322,7 @@ const Api = (() => {
         due_date: `${month.slice(0, 7)}-${String(dueDay).padStart(2, '0')}`,
         title: bill.title,
         category: bill.category,
+        scope: bill.scope || 'personal',
         amount: bill.amount,
         status: 'unpaid',
         paid_at: null,
@@ -436,6 +448,7 @@ const Api = (() => {
           ...pending,
           start_month: body.start_month || `${DateUtil.today().slice(0, 7)}-01`,
           category: body.category || 'Bills',
+          scope: body.scope || 'personal',
           status: body.status || 'active',
         });
         continue;
@@ -458,12 +471,12 @@ const Api = (() => {
       const list = data[listName];
       if (!id && entry.method === 'POST') {
         const defaults = {
-          tasks: { done: false, points: 10 },
+          tasks: { done: false, points: 10, area: 'personal' },
           workouts: { done: false, exercises: [], duration_minutes: 0 },
           diet: { eaten: false, meal_label: 'Meal', points: 10 },
           schedule: { status: 'pending', points: 10 },
           goals: { target: 1, progress: 0, unit: 'times', completed: false },
-          money: { kind: 'expense', category: 'Other' },
+          money: { kind: 'expense', category: 'Other', scope: 'personal' },
           savings: { status: 'active', saved_amount: 0 },
         }[resource] || {};
         list.push({ ...defaults, ...pending });
@@ -759,12 +772,28 @@ const Api = (() => {
     }
     if (pathname === '/dashboard/strip') {
       const today = DateUtil.today();
-      const selectedEnd = DateUtil.addDays(date, 6);
+      const weekStart = DateUtil.weekStart(date);
       const rollingStart = DateUtil.addDays(today, -6);
-      const days = localRangeSummaries(snapshot, date, selectedEnd);
+      const days = localRangeSummaries(snapshot, weekStart, DateUtil.addDays(weekStart, 6));
       const past = localRangeSummaries(snapshot, rollingStart, today);
       return {
-        days: days.map((day) => ({ date: day.date, percentage: day.percentage })),
+        days: days.map((day) => {
+          const on = (rows, key) => (rows || []).filter((row) => localDate(row[key]) === day.date);
+          const tasks = on(snapshot.tasks, 'task_date');
+          const workouts = on(snapshot.workouts, 'workout_date');
+          const meals = on(snapshot.diet, 'entry_date');
+          const agenda = on(snapshot.schedule, 'item_date');
+          return {
+            date: day.date,
+            percentage: day.percentage,
+            activity: {
+              planned: tasks.length + workouts.length + meals.length + agenda.length,
+              open: [...tasks, ...workouts].filter((row) => !row.done).length
+                + meals.filter((row) => !row.eaten).length
+                + agenda.filter((row) => row.status === 'pending').length,
+            },
+          };
+        }),
         past: past.map((day) => ({ date: day.date, percentage: day.percentage })),
         recap: localWeekSummary(past),
       };
@@ -858,7 +887,9 @@ const Api = (() => {
     } catch (error) {
       throw new Error(`Could not reach the server or read saved data: ${error.message}`);
     }
-    if (localCopy) {
+    // A page saved after the full account copy is the more current of the two.
+    const page = await readCachedResponse(userId, path).catch(() => null);
+    if (localCopy && !(page && page.savedAt > localCopy.savedAt)) {
       const currentCopy = await applyQueuedToSnapshot(localCopy.data);
       const data = offlineSnapshotResponse(path, currentCopy);
       if (data !== NO_OFFLINE_RESPONSE) {
@@ -1189,6 +1220,7 @@ const Api = (() => {
     const key = queueable(method, path) ? makeRequestId() : null;
     if (key) headers['Idempotency-Key'] = key;
 
+    const requestedAt = Date.now();
     let res;
     try {
       res = await fetch(`/api${path}`, {
@@ -1230,7 +1262,7 @@ const Api = (() => {
     }
     if (user) markLastSync();
     if (cacheable) {
-      await cacheResponse(String(user.id), path, data);
+      await cacheResponse(String(user.id), path, data, requestedAt);
       window.dispatchEvent(new CustomEvent('selfup:network-data'));
       return applyQueuedChanges(path, data);
     }

@@ -52,21 +52,40 @@ router.get('/monthly', async (req, res) => {
   res.json({ month, days });
 });
 
-// GET /api/dashboard/strip?date=YYYY-MM-DD -> selected day plus the next six days and rolling recap.
+// GET /api/dashboard/strip?date=YYYY-MM-DD -> the selected Monday-Sunday week and rolling recap.
 router.get('/strip', async (req, res) => {
   const today = todayStr();
   const date = req.query.date || today;
   if (typeof date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(date) || toDateKey(parseDateKey(date)) !== date) {
     return res.status(400).json({ error: 'A valid date is required.' });
   }
-  const selectedRangeEnd = addDays(date, 6);
+  const weekStart = addDays(date, -((parseDateKey(date).getDay() + 6) % 7));
+  const weekEnd = addDays(weekStart, 6);
   const rollingWeekStart = addDays(today, -6);
-  const [days, rollingDays] = await Promise.all([
-    getRangeSummaries(req.userId, date, selectedRangeEnd),
+  const [days, rollingDays, upcoming] = await Promise.all([
+    getRangeSummaries(req.userId, weekStart, weekEnd),
     getRangeSummaries(req.userId, rollingWeekStart, today),
+    // Recurring tasks are only created when a day is opened; count the ones still to come.
+    pool.query(
+      `SELECT to_char(d, 'YYYY-MM-DD') AS date, COUNT(*)::int AS count
+       FROM recurring_tasks r CROSS JOIN generate_series($2::date, $3::date, '1 day') AS d
+       WHERE r.user_id = $1 AND d::date >= r.start_date AND d::date >= $4::date
+         AND EXTRACT(DOW FROM d)::int = ANY(r.weekdays)
+         AND NOT EXISTS (SELECT 1 FROM recurring_log l WHERE l.recurring_id = r.id AND l.task_date = d::date)
+       GROUP BY 1`,
+      [req.userId, weekStart, weekEnd, today]
+    ),
   ]);
+  const due = new Map(upcoming.rows.map((row) => [row.date, row.count]));
   res.json({
-    days: days.map((d) => ({ date: d.date, percentage: d.percentage })),
+    days: days.map((d) => ({
+      date: d.date,
+      percentage: d.percentage,
+      activity: {
+        planned: d.activity.planned + (due.get(d.date) || 0),
+        open: d.activity.open + (due.get(d.date) || 0),
+      },
+    })),
     past: rollingDays.map((d) => ({ date: d.date, percentage: d.percentage })),
     recap: computeWeekSummary(rollingDays),
   });

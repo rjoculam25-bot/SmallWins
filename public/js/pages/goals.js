@@ -47,6 +47,9 @@ const PageGoals = (() => {
         <button data-nav="1" aria-label="Next day">›</button>
       </div>
 
+      <div class="goals-cards-host"></div>
+
+      <div class="week-review card-source">
       <div class="panel">
         <div class="section-label" style="margin-top:0">Weekly momentum</div>
         <div class="stat-grid">
@@ -94,10 +97,16 @@ const PageGoals = (() => {
           <strong>${recoveryWeek.coachTip ? 'A gentle recovery idea' : 'One gentle idea'}</strong>
           <p>${escapeHtml(coachTip)}</p>
         </div>
-        <label style="display:block; margin-top:12px">This week’s focus
+        <p class="meta" style="margin-top:12px">${insights.focus ? `This week’s focus: <strong>${escapeHtml(insights.focus)}</strong>` : 'No weekly focus set yet.'}</p>
+        <button class="btn btn-primary btn-sm" type="button" data-open-week-plan>${insights.focus ? 'Edit weekly plan' : 'Set weekly plan'}</button>
+        <form class="add-form" id="week-plan-form" hidden>
+        <section data-form-step>
+        <label style="display:block">This week’s focus
           <input type="text" id="week-focus" list="suggestions-week-focus" maxlength="140" placeholder="The one habit or outcome that matters most" value="${escapeHtml(insights.focus || '')}">
         </label>
         ${UI.suggestions('week-focus', 'Weekly focus', focusSuggestions)}
+        </section>
+        <section data-form-step>
         <details class="rest-day-planner">
           <summary>Choose intentional rest days</summary>
           <p class="meta">Rest is part of a sustainable plan. Empty days stay unscored rather than counting against you.</p>
@@ -105,12 +114,15 @@ const PageGoals = (() => {
             <label><input type="checkbox" data-rest-day value="${day}" ${(insights.restDays || []).includes(day) ? 'checked' : ''}>${label}</label>`).join('')}
           </div>
         </details>
-        <button class="btn btn-primary btn-sm" id="save-week-focus" data-week-start="${insights.weekStart || ''}" type="button" style="margin-top:10px">Save weekly plan</button>
+        <button class="btn btn-primary btn-sm" id="save-week-focus" data-week-start="${insights.weekStart || ''}" type="submit" style="margin-top:10px">Save weekly plan</button>
         <p class="form-success" id="week-focus-saved" aria-live="polite"></p>
+        </section>
+        </form>
+      </div>
       </div>
       ${pendingItemsHtml(insights.pendingAgenda || [], insights.pendingTasks || [])}
 
-      <div class="panel recovery-panel">
+      <div class="panel recovery-panel card-source">
         <div class="section-label" style="margin-top:0">Sleep &amp; recovery</div>
         <p class="rating-sub" style="margin:0 0 10px">Optional and private. Check in on how you feel; this does not affect your score.</p>
         <div class="recovery-week-summary">
@@ -119,10 +131,16 @@ const PageGoals = (() => {
           ${recoveryWeek.averageEnergy != null ? `<span>Energy ${recoveryWeek.averageEnergy}/5</span>` : ''}
           ${recoveryWeek.averageStress != null ? `<span>Stress ${recoveryWeek.averageStress}/5</span>` : ''}
         </div>
-        <form class="add-form" id="recovery-form">
+        <button class="btn btn-primary btn-sm" type="button" data-open-recovery>${recovery ? 'Update recovery check-in' : 'Add recovery check-in'}</button>
+        <form class="add-form" id="recovery-form" hidden>
+          <section data-form-step>
           <label>Sleep duration (hours)
-            <input id="recovery-sleep-hours" type="number" min="0" max="24" step="0.25" placeholder="e.g. 7.5" value="${recovery && recovery.sleep_hours != null ? recovery.sleep_hours : ''}">
+            <input id="recovery-sleep-hours" type="number" min="0" max="24" step="0.25" placeholder="Or type hours" value="${recovery && recovery.sleep_hours != null ? recovery.sleep_hours : ''}">
           </label>
+          ${UI.suggestionButtons('recovery-sleep-hours', 'Hours slept', ['5', '6', '7', '8', '9'])}
+          </section>
+          <section data-form-step>
+          <p class="meta">Choose only what you want to check in on. Every rating is optional.</p>
           <div class="row recovery-rating-row">
             <label>Sleep quality
               <select id="recovery-sleep-quality">
@@ -148,27 +166,38 @@ const PageGoals = (() => {
             <button type="submit" class="btn btn-primary btn-sm">Save check-in</button>
             ${recovery ? '<button type="button" class="btn btn-ghost btn-sm" id="clear-recovery">Clear check-in</button>' : ''}
           </div>
+          </section>
         </form>
       </div>
 
-      <div class="panel">
+      <div class="panel goals-panel">
         <div class="section-label" style="margin-top:0">Daily focus goals</div>
         ${!goals.length ? '<p class="empty-state">Nothing scheduled yet. Add your next win.</p>' : goals.map(goalRow).join('')}
-        <form class="add-form" id="goal-form">
+        <button class="btn btn-primary btn-sm" type="button" data-open-goal>Add daily goal</button>
+        <form class="add-form" id="goal-form" hidden>
+          <section data-form-step>
+          <label for="goal-title">What would you like to work toward?</label>
           <input type="text" id="goal-title" list="suggestions-goal-title" placeholder="What would you like to work toward?" required maxlength="140">
           ${UI.suggestions('goal-title', 'Goal name', goalSuggestions)}
-          <div class="row">
-            <input type="number" id="goal-target" placeholder="Target" min="1" value="1">
-            <input type="text" id="goal-unit" list="suggestions-goal-unit" placeholder="times" value="times" aria-label="Goal unit, such as times or minutes">
-          </div>
+          </section>
+          <section data-form-step>
+          <label for="goal-target">How many?</label>
+          ${UI.suggestionButtons('goal-target', 'Target', ['1', '3', '5', '8', '10', '30'])}
+          <input type="number" id="goal-target" placeholder="Target" min="1" value="1">
+          <label for="goal-unit">Of what?</label>
+          <input type="text" id="goal-unit" list="suggestions-goal-unit" placeholder="times" value="times" aria-label="Goal unit, such as times or minutes">
           ${UI.suggestions('goal-unit', 'Goal unit', ['times', 'minutes', 'pages', 'glasses', 'kilometers'])}
           <button type="submit" class="btn btn-primary btn-sm">Add goal</button>
+          </section>
         </form>
       </div>
 
-      <div class="panel">
+      <div class="panel reflection-panel card-source">
         <div class="section-label" style="margin-top:0">Daily reflection</div>
-        <form class="add-form" id="reflection-form">
+        <button class="btn btn-primary btn-sm" type="button" data-open-reflection>${reflection ? 'Edit reflection' : 'Write reflection'}</button>
+        <form class="add-form" id="reflection-form" hidden>
+          <section data-form-step>
+          <label for="reflection-mood">How did today feel?</label>
           <div class="row">
             <select id="reflection-mood">
               <option value="steady" ${reflection && reflection.mood === 'steady' ? 'selected' : ''}>Steady</option>
@@ -179,9 +208,13 @@ const PageGoals = (() => {
           </div>
           <textarea id="reflection-wins" rows="2" placeholder="What went well today?">${reflection ? escapeHtml(reflection.wins || '') : ''}</textarea>
           ${UI.suggestionButtons('reflection-wins', 'Reflection ideas', ['I made time to rest', 'I finished one thing', 'I asked for help'])}
+          </section>
+          <section data-form-step>
+          <p class="meta">Add a note for tomorrow, or save your reflection now.</p>
           <textarea id="reflection-note" rows="3" placeholder="One honest note for tomorrow...">${reflection ? escapeHtml(reflection.note || '') : ''}</textarea>
           ${UI.suggestionButtons('reflection-note', 'Notes for tomorrow', ['Tomorrow I can start by…', 'One thing I want to remember…', 'What would make tomorrow easier?'])}
           <button type="submit" class="btn btn-primary btn-sm">Save reflection</button>
+          </section>
         </form>
       </div>
     `;
@@ -211,7 +244,7 @@ const PageGoals = (() => {
       ...tasks.map((item) => ({ ...item, date: String(item.task_date).slice(0, 10), kind: 'task', detail: `${item.period} task` })),
     ].sort((a, b) => a.date.localeCompare(b.date) || a.detail.localeCompare(b.detail));
     if (!items.length) return '';
-    return `<div class="panel">
+    return `<div class="panel revisit-panel">
       <div class="section-label" style="margin-top:0">Plans to revisit</div>
       <p class="meta">Plans can change. Move anything that still matters to another day; no need to catch up all at once.</p>
       ${items.map((item) => `<div class="list-item weekly-carryover">
@@ -249,31 +282,48 @@ const PageGoals = (() => {
       });
     });
 
-    el.querySelector('#goal-form').addEventListener('submit', async (e) => {
+    const goalForm = el.querySelector('#goal-form');
+    let goalDialog;
+    el.querySelector('[data-open-goal]').addEventListener('click', () => {
+      goalDialog = UI.showForm(goalForm, 'Add daily goal');
+    });
+    goalForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const title = document.getElementById('goal-title').value.trim();
+      const title = goalForm.querySelector('#goal-title').value.trim();
       if (!title) return;
-      await Api.post('/goals', {
-        goal_date: date,
-        title,
-        target: Number(document.getElementById('goal-target').value) || 1,
-        progress: 0,
-        unit: document.getElementById('goal-unit').value.trim() || 'times',
-      });
-      render(el);
+      try {
+        await Api.post('/goals', {
+          goal_date: date,
+          title,
+          target: Number(goalForm.querySelector('#goal-target').value) || 1,
+          progress: 0,
+          unit: goalForm.querySelector('#goal-unit').value.trim() || 'times',
+        });
+        goalDialog?.close();
+        render(el);
+      } catch (error) {
+        UI.toast(error.message);
+      }
     });
 
-    el.querySelector('#save-week-focus').addEventListener('click', async (event) => {
-      const button = event.currentTarget;
-      const focusInput = el.querySelector('#week-focus');
+    const weekPlanForm = el.querySelector('#week-plan-form');
+    let weekPlanDialog;
+    el.querySelector('[data-open-week-plan]').addEventListener('click', () => {
+      weekPlanDialog = UI.showForm(weekPlanForm, 'Set weekly plan');
+    });
+    weekPlanForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      const button = weekPlanForm.querySelector('#save-week-focus');
       button.disabled = true;
       try {
         await Api.put('/dashboard/week/focus', {
           week_start: button.dataset.weekStart,
-          focus: focusInput.value.trim(),
-          rest_days: Array.from(el.querySelectorAll('[data-rest-day]:checked'), (input) => Number(input.value)),
+          focus: weekPlanForm.querySelector('#week-focus').value.trim(),
+          rest_days: Array.from(weekPlanForm.querySelectorAll('[data-rest-day]:checked'), (input) => Number(input.value)),
         });
-        el.querySelector('#week-focus-saved').textContent = 'Focus saved to your account.';
+        weekPlanDialog?.close();
+        UI.toast('Weekly plan saved.');
+        render(el);
       } catch (error) {
         UI.alert(error.message);
       } finally {
@@ -283,7 +333,7 @@ const PageGoals = (() => {
 
     el.querySelectorAll('[data-move-item]').forEach((button) => {
       button.addEventListener('click', async () => {
-        const dateInput = el.querySelector(`[data-move-date="${button.dataset.moveItem}"][data-move-kind="${button.dataset.moveKind}"]`);
+        const dateInput = button.parentElement.querySelector('[data-move-date]');
         if (!dateInput.value) {
           UI.alert('Choose a new date first.');
           return;
@@ -323,7 +373,7 @@ const PageGoals = (() => {
 
     el.querySelectorAll('[data-edit-target]').forEach((label) => {
       label.addEventListener('click', async () => {
-        const input = await UI.prompt('Edit target and unit (for example: 5 times):', `${label.dataset.target} ${label.dataset.unit}`);
+        const input = await UI.prompt('Edit target and unit (for example: 5 times):', `${label.dataset.target} ${label.dataset.unit}`, ['1 times', '3 times', '5 times', '10 pages', '30 minutes']);
         if (input === null) return;
         const match = input.trim().match(/^(\d+)\s*(.*)$/);
         if (!match || Number(match[1]) < 1) {
@@ -346,21 +396,38 @@ const PageGoals = (() => {
       });
     });
 
-    el.querySelector('#reflection-form').addEventListener('submit', async (e) => {
+    const reflectionForm = el.querySelector('#reflection-form');
+    const hasReflection = el.querySelector('[data-open-reflection]').textContent.trim() === 'Edit reflection';
+    let reflectionDialog;
+    el.querySelector('[data-open-reflection]').addEventListener('click', () => {
+      reflectionDialog = UI.showForm(reflectionForm, hasReflection ? 'Edit reflection' : 'Write reflection');
+    });
+    reflectionForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      await Api.post('/reflections', {
-        entry_date: date,
-        mood: document.getElementById('reflection-mood').value,
-        wins: document.getElementById('reflection-wins').value.trim() || null,
-        note: document.getElementById('reflection-note').value.trim() || null,
-      });
-      render(el);
+      try {
+        await Api.post('/reflections', {
+          entry_date: date,
+          mood: reflectionForm.querySelector('#reflection-mood').value,
+          wins: reflectionForm.querySelector('#reflection-wins').value.trim() || null,
+          note: reflectionForm.querySelector('#reflection-note').value.trim() || null,
+        });
+        reflectionDialog?.close();
+        render(el);
+      } catch (error) {
+        UI.toast(error.message);
+      }
     });
 
-    el.querySelector('#recovery-form').addEventListener('submit', async (e) => {
+    const recoveryForm = el.querySelector('#recovery-form');
+    const hasRecovery = Boolean(recoveryForm.querySelector('#clear-recovery'));
+    let recoveryDialog;
+    el.querySelector('[data-open-recovery]').addEventListener('click', () => {
+      recoveryDialog = UI.showForm(recoveryForm, hasRecovery ? 'Update recovery check-in' : 'Add recovery check-in');
+    });
+    recoveryForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       const value = (selector) => {
-        const field = el.querySelector(selector);
+        const field = recoveryForm.querySelector(selector);
         return field.value === '' ? null : Number(field.value);
       };
       try {
@@ -370,19 +437,21 @@ const PageGoals = (() => {
           sleep_quality: value('#recovery-sleep-quality'),
           energy: value('#recovery-energy'),
           stress: value('#recovery-stress'),
-          note: el.querySelector('#recovery-note').value.trim(),
+          note: recoveryForm.querySelector('#recovery-note').value.trim(),
         });
+        recoveryDialog?.close();
         render(el);
       } catch (error) {
         UI.toast(error.message);
       }
     });
 
-    const clearRecovery = el.querySelector('#clear-recovery');
+    const clearRecovery = recoveryForm.querySelector('#clear-recovery');
     if (clearRecovery) {
       clearRecovery.addEventListener('click', async () => {
         try {
           await Api.put('/recovery', { entry_date: date });
+          recoveryDialog?.close();
           render(el);
         } catch (error) {
           UI.toast(error.message);

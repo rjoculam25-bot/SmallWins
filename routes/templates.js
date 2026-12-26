@@ -5,6 +5,7 @@ const { addDays, parseDateKey, toDateKey } = require('../utils/date');
 
 const router = express.Router();
 router.use(requireAuth);
+const TASK_AREAS = new Set(['personal', 'work', 'business', 'health', 'learning', 'home']);
 
 function validPoints(value) {
   return value == null || (Number.isInteger(value) && value >= 0);
@@ -32,7 +33,8 @@ function validRoutineItem(kind, item) {
   if (!item || typeof item !== 'object' || Array.isArray(item)) return false;
   if (kind === 'tasks') {
     return ['AM', 'PM'].includes(item.period) && typeof item.title === 'string' &&
-      Boolean(item.title.trim()) && validPoints(item.points);
+      Boolean(item.title.trim()) && validPoints(item.points) &&
+      (item.area == null || TASK_AREAS.has(item.area));
   }
   if (kind === 'workouts') {
     return typeof item.activity_type === 'string' && Boolean(item.activity_type.trim()) &&
@@ -64,10 +66,10 @@ async function insertRoutineItem(client, userId, date, kind, item) {
   let query;
   let values;
   if (kind === 'tasks') {
-    query = `INSERT INTO tasks (user_id, task_date, period, title, points)
-             SELECT $1, $2, $3, $4, COALESCE($5, 10)
-             WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE user_id=$1 AND task_date=$2 AND period=$3 AND title=$4)`;
-    values = [userId, date, item.period, item.title.trim().slice(0, 140), item.points];
+    query = `INSERT INTO tasks (user_id, task_date, period, title, points, area)
+             SELECT $1, $2, $3, $4, COALESCE($5, 10), COALESCE($6, 'personal')
+             WHERE NOT EXISTS (SELECT 1 FROM tasks WHERE user_id=$1 AND task_date=$2 AND period=$3 AND title=$4 AND area=COALESCE($6, 'personal'))`;
+    values = [userId, date, item.period, item.title.trim().slice(0, 140), item.points, item.area || 'personal'];
   } else if (kind === 'workouts') {
     const duration = Number(item.duration_minutes || 0);
     query = `INSERT INTO workouts (user_id, workout_date, activity_type, duration_minutes, notes, training_split, distance_km, steps, exercises, points)

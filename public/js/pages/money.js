@@ -1,8 +1,8 @@
 const PageMoney = (() => {
   const CATEGORIES = ['Food', 'Transport', 'Bills', 'Shopping', 'Health', 'Entertainment', 'Salary', 'Freelance', 'Other'];
   let range = 'month';
-  const ICON = { Food: '🍽️', Transport: '🚌', Bills: '🧾', Shopping: '🛍️', Health: '💊', Entertainment: '🎬', Salary: '💼', Freelance: '💻', Other: '📦' };
-  const icon = (c) => ICON[c] || ICON.Other;
+  const ICON = { Food: 'utensils', Transport: 'bus', Bills: 'receipt', Shopping: 'shopping-bag', Health: 'heart-pulse', Entertainment: 'film', Salary: 'briefcase', Freelance: 'laptop', Other: 'package' };
+  const icon = (c) => Icons.get(ICON[c] || ICON.Other);
 
   async function render(el) {
     const date = AppState.date;
@@ -21,6 +21,15 @@ const PageMoney = (() => {
     const spent = Number(summary.expenses || 0);
     const income = Number(summary.income || 0);
     const net = Number(summary.net || 0);
+    const scopeTotals = {
+      personal: { income: 0, expense: 0 },
+      business: { income: 0, expense: 0 },
+    };
+    (summary.transactions || []).forEach((transaction) => {
+      const scope = transaction.scope === 'business' ? 'business' : 'personal';
+      const kind = transaction.kind === 'income' ? 'income' : 'expense';
+      scopeTotals[scope][kind] += Number(transaction.amount || 0);
+    });
     const allowance = cashflow.allowance ? Number(cashflow.allowance.amount) : null;
     const monthIncome = Number(cashflow.income || 0);
     const monthSpent = Number(cashflow.expenses || 0);
@@ -66,7 +75,7 @@ const PageMoney = (() => {
         <div>
           <p class="hero-amount" style="font-size:20px">Set a daily limit</p>
           <p class="rating-sub" style="margin:2px 0 8px">Use a limit as a guide for today’s spending, not a judgment.</p>
-          <button class="btn btn-primary btn-sm" type="button" data-focus-budget>Set limit</button>
+          <button class="btn btn-primary btn-sm" type="button" data-open-budget>Set limit</button>
         </div>
       </div>`;
     const catTotal = (summary.categories || []).reduce((sum, c) => sum + Number(c.total || 0), 0) || 1;
@@ -79,6 +88,7 @@ const PageMoney = (() => {
       </div>
 
       ${heroHtml}
+      <div class="money-cards-host"></div>
 
       <div class="panel panel-accent cashflow-panel" style="--accent:var(--money)">
         <div class="panel-title">
@@ -100,18 +110,21 @@ const PageMoney = (() => {
           <span>Spent <strong>-₱${formatMoney(monthSpent)}</strong></span>
           <span>Unpaid bills reserved <strong>-₱${formatMoney(reservedBills)}</strong></span>
         </div>
-        <form class="add-form" id="allowance-form">
-          <div class="row">
-            <input type="number" id="allowance-input" placeholder="Set this month's allowance" min="0" max="9999999999.99" step="0.01" value="${allowance ?? ''}" aria-label="Monthly allowance">
-            <button type="submit" class="btn btn-primary btn-sm" style="flex:0 0 auto">${allowance == null ? 'Set allowance' : 'Update'}</button>
-          </div>
+        <button class="btn btn-primary btn-sm" type="button" data-open-allowance>${allowance == null ? 'Set monthly allowance' : 'Update monthly allowance'}</button>
+        <form class="add-form" id="allowance-form" hidden>
+          <section data-form-step>
+            <label for="allowance-input">How much for this month?</label>
+            ${UI.suggestionButtons('allowance-input', 'Allowance', ['5000', '10000', '15000', '20000', '30000'])}
+            <input type="number" id="allowance-input" placeholder="Or type an amount" min="0" max="9999999999.99" step="0.01" value="${allowance ?? ''}" aria-label="Monthly allowance">
+            <button type="submit" class="btn btn-primary btn-sm">${allowance == null ? 'Set allowance' : 'Update'}</button>
+          </section>
         </form>
       </div>
 
-      ${monthlyReviewHtml(cashflow, allowance, monthIncome)}
-
       ${savingsHtml(savingsFunds, date)}
 
+      <div class="money-reports">
+      ${monthlyReviewHtml(cashflow, allowance, monthIncome)}
       <div class="tabs money-tabs">
         ${['day', 'week', 'month', 'year'].map((period) => `<div class="tab ${period === range ? 'active' : ''}" data-range="${period}">${period === 'day' ? 'Daily' : period === 'week' ? 'Weekly' : period === 'month' ? 'Monthly' : 'Yearly'}</div>`).join('')}
       </div>
@@ -135,69 +148,14 @@ const PageMoney = (() => {
             <strong>${summary.savingsRate ?? 0}%</strong>
           </div>
         </div>
-
-        <div class="panel panel-accent" style="--accent:var(--money)">
-          <div class="panel-title">
-            <h3>Spending guard</h3>
-            <span class="count">${limit ? `Budget: ₱${formatMoney(limit)}` : 'No budget set'}</span>
-          </div>
-          <p class="meta">A daily spending guide. It does not change your monthly allowance or stop you from logging a purchase.</p>
-          <form class="add-form" id="budget-form">
-            <div class="row">
-              <input type="number" id="budget-input" placeholder="Set budget for today" min="0" step="0.01" value="${limit ?? ''}">
-              <button type="submit" class="btn btn-primary btn-sm" style="flex:0 0 auto">Save</button>
+        <div class="money-scope-summary" aria-label="Personal and business totals">
+          ${['personal', 'business'].map((scope) => `
+            <div class="money-scope-card">
+              <strong>${scope === 'personal' ? 'Personal' : 'Business'}</strong>
+              <span>Spent ₱${formatMoney(scopeTotals[scope].expense)}</span>
+              <span>Income ₱${formatMoney(scopeTotals[scope].income)}</span>
             </div>
-          </form>
-        </div>
-
-        <div class="panel panel-accent" style="--accent:var(--money)">
-          <div class="panel-title">
-            <h3>Recurring monthly bills</h3>
-            <span class="count">${cashflow.bills.length} saved</span>
-          </div>
-          <p class="rating-sub" style="margin:0 0 10px">Bills are forecasts until you mark them paid. Only marked payments become expenses. Inactive or finished bills stop generating future due items; past payments remain in your history.</p>
-          ${cashflow.bills.length ? cashflow.bills.map(billRow).join('') : '<p class="empty-state">Add bills like Wi-Fi, utilities, or subscriptions to plan for them.</p>'}
-          <div class="bill-occurrences">
-            <div class="section-label">This month’s bills</div>
-            ${cashflow.occurrences.length ? cashflow.occurrences.map(billOccurrenceRow).join('') : '<p class="empty-state">No bill payments are scheduled for this month.</p>'}
-          </div>
-          <form class="add-form" id="bill-form">
-            <input type="hidden" id="bill-id">
-            <div class="row">
-              <input type="text" id="bill-title" list="suggestions-bill-title" placeholder="Bill name (e.g. Wi-Fi)" aria-label="Bill name" required maxlength="140">
-              <input type="number" id="bill-amount" placeholder="₱ amount" aria-label="Bill amount in Philippine pesos" min="0.01" max="9999999999.99" step="0.01" required>
-            </div>
-            ${UI.suggestions('bill-title', 'Bill name', billSuggestions)}
-            <div class="row">
-              <input type="number" id="bill-due-day" placeholder="Due day (1–31)" aria-label="Day of the month the bill is due" min="1" max="31" step="1" required>
-              <select id="bill-category" aria-label="Bill category">${CATEGORIES.filter((category) => !['Salary', 'Freelance'].includes(category)).map((category) => `<option ${category === 'Bills' ? 'selected' : ''}>${category}</option>`).join('')}</select>
-            </div>
-            <div class="row">
-              <select id="bill-status" aria-label="Bill status">
-                <option value="active">Active</option>
-                <option value="inactive">Inactive</option>
-                <option value="finished">Finished</option>
-              </select>
-              <button type="submit" class="btn btn-primary btn-sm" id="bill-save" style="flex:0 0 auto">Add monthly bill</button>
-              <button type="button" class="btn btn-ghost btn-sm hidden" id="bill-cancel">Cancel</button>
-            </div>
-          </form>
-        </div>
-
-        <div class="panel panel-accent side-income-panel" style="--accent:var(--excellent)">
-          <div class="panel-title"><h3>Side-hustle income</h3></div>
-          <p class="rating-sub" style="margin:0 0 10px">Log a one-time earning on the day you receive it. It adds to that month’s available cash.</p>
-          <form class="add-form" id="side-income-form">
-            <div class="row">
-              <input type="text" id="side-income-title" list="suggestions-side-income-title" placeholder="What did you earn from?" aria-label="Income source" required maxlength="140">
-              <input type="number" id="side-income-amount" placeholder="₱ amount" aria-label="Income amount in Philippine pesos" min="0.01" max="9999999999.99" step="0.01" required>
-            </div>
-            ${UI.suggestions('side-income-title', 'Income source', incomeSuggestions)}
-            <div class="row">
-              <input type="date" id="side-income-date" value="${date}" required aria-label="Earning date">
-              <button type="submit" class="btn btn-primary btn-sm" style="flex:0 0 auto">Add earning</button>
-            </div>
-          </form>
+          `).join('')}
         </div>
 
         <div class="panel panel-accent" style="--accent:var(--money)">
@@ -239,29 +197,134 @@ const PageMoney = (() => {
           `).join('') : '<p class="empty-state">Your categories will appear here as you log transactions.</p>'}
         </div>
 
-        <div class="panel panel-accent" style="--accent:var(--money)">
+      </div>
+      </div>
+        <div class="panel panel-accent transactions-panel" style="--accent:var(--money)">
           <div class="panel-title">
             <h3>Transactions</h3>
             <span class="count">${expenses.length} entries</span>
           </div>
           ${expenses.length ? expenses.map(expenseRow).join('') : '<p class="empty-state">No transactions recorded for this day. Add an entry whenever it’s useful.</p>'}
-          <form class="add-form" id="expense-form">
-            <div class="row">
-              <input type="text" id="exp-title" list="suggestions-exp-title" placeholder="What was it?" aria-label="Transaction name" required maxlength="140">
-              <input type="number" id="exp-amount" placeholder="₱" aria-label="Amount in Philippine pesos" min="0" step="0.01" required style="max-width:90px">
-            </div>
-            ${UI.suggestions('exp-title', 'Transaction name', transactionSuggestions)}
-            <div class="row">
-              <select id="exp-category" aria-label="Transaction category">${CATEGORIES.map((c) => `<option>${c}</option>`).join('')}</select>
+          <button type="button" class="btn btn-primary btn-sm" data-open-transaction>Add transaction</button>
+          <form class="add-form" id="expense-form" hidden>
+            <section data-form-step>
+              <label for="exp-kind">Money out or in?</label>
               <select id="exp-kind" aria-label="Entry type">
                 <option value="expense">Expense</option>
                 <option value="income">Income</option>
               </select>
-            </div>
-            <button type="submit" class="btn btn-primary btn-sm">Add entry</button>
+              <label for="exp-scope">Personal or business?</label>
+              <select id="exp-scope" aria-label="Transaction use"><option value="personal">Personal</option><option value="business">Business</option></select>
+            </section>
+            <section data-form-step>
+              <label for="exp-category">Choose a category</label>
+              <select id="exp-category" aria-label="Transaction category">${CATEGORIES.map((c) => `<option>${c}</option>`).join('')}</select>
+            </section>
+            <section data-form-step>
+              <label for="exp-title">What was it?</label>
+              <input type="text" id="exp-title" list="suggestions-exp-title" placeholder="Type your own" aria-label="Transaction name" required maxlength="140">
+              ${UI.suggestions('exp-title', 'Transaction name', transactionSuggestions)}
+            </section>
+            <section data-form-step>
+              <label for="exp-amount">How much?</label>
+              <input type="number" id="exp-amount" placeholder="Amount in ₱" aria-label="Amount in Philippine pesos" min="0" step="0.01" required>
+              ${UI.suggestionButtons('exp-amount', 'Amount', ['50', '100', '200', '500', '1000'])}
+              <button type="submit" class="btn btn-primary btn-sm">Save transaction</button>
+            </section>
           </form>
         </div>
-      </div>
+        <div class="panel panel-accent guard-panel card-source" style="--accent:var(--money)">
+          <div class="panel-title">
+            <h3>Spending guard</h3>
+            <span class="count">${limit ? `Budget: ₱${formatMoney(limit)}` : 'No budget set'}</span>
+          </div>
+          <p class="meta">A daily spending guide. It does not change your monthly allowance or stop you from logging a purchase.</p>
+          ${limit == null ? '' : '<button class="btn btn-primary btn-sm" type="button" data-open-budget>Update daily limit</button>'}
+          <form class="add-form" id="budget-form" hidden>
+            <section data-form-step>
+              <label for="budget-input">Spending limit for today</label>
+              ${UI.suggestionButtons('budget-input', 'Daily limit', ['100', '200', '300', '500', '1000'])}
+              <input type="number" id="budget-input" placeholder="Or type an amount" min="0" step="0.01" value="${limit ?? ''}">
+              <button type="submit" class="btn btn-primary btn-sm">Save</button>
+            </section>
+          </form>
+        </div>
+
+        <div class="panel panel-accent bills-panel" style="--accent:var(--money)">
+          <div class="panel-title">
+            <h3>Recurring monthly bills</h3>
+            <span class="count">${cashflow.bills.length} saved</span>
+          </div>
+          <p class="rating-sub" style="margin:0 0 10px">Bills are forecasts until you mark them paid. Only marked payments become expenses. Inactive or finished bills stop generating future due items; past payments remain in your history.</p>
+          ${cashflow.bills.length ? cashflow.bills.map(billRow).join('') : '<p class="empty-state">Add bills like Wi-Fi, utilities, or subscriptions to plan for them.</p>'}
+          <div class="bill-occurrences">
+            <div class="section-label">This month’s bills</div>
+            ${cashflow.occurrences.length ? cashflow.occurrences.map(billOccurrenceRow).join('') : '<p class="empty-state">No bill payments are scheduled for this month.</p>'}
+          </div>
+          <button type="button" class="btn btn-primary btn-sm" data-open-bill>Add monthly bill</button>
+          <form class="add-form" id="bill-form" hidden>
+            <input type="hidden" id="bill-id">
+            <section data-form-step>
+              <label for="bill-title">Which bill?</label>
+              <input type="text" id="bill-title" list="suggestions-bill-title" placeholder="Type your own" aria-label="Bill name" required maxlength="140">
+              ${UI.suggestions('bill-title', 'Bill name', billSuggestions)}
+            </section>
+            <section data-form-step>
+              <label for="bill-amount">How much each month?</label>
+              <input type="number" id="bill-amount" placeholder="₱ amount" aria-label="Bill amount in Philippine pesos" min="0.01" max="9999999999.99" step="0.01" required>
+              ${UI.suggestionButtons('bill-amount', 'Bill amount', ['200', '500', '1000', '1500', '3000'])}
+            </section>
+            <section data-form-step>
+              <label for="bill-due-day">Which day of the month is it due?</label>
+              ${UI.suggestionButtons('bill-due-day', 'Due day', ['1', '5', '10', '15', '30'])}
+              <input type="number" id="bill-due-day" placeholder="Due day (1–31)" aria-label="Day of the month the bill is due" min="1" max="31" step="1" required>
+            </section>
+            <section data-form-step>
+              <label for="bill-category">Category</label>
+              <select id="bill-category" aria-label="Bill category">${CATEGORIES.filter((category) => !['Salary', 'Freelance'].includes(category)).map((category) => `<option ${category === 'Bills' ? 'selected' : ''}>${category}</option>`).join('')}</select>
+            </section>
+            <section data-form-step>
+              <label for="bill-scope">Use for</label>
+              <select id="bill-scope" aria-label="Bill use"><option value="personal">Personal</option><option value="business">Business</option></select>
+              <label for="bill-status">Status</label>
+              <select id="bill-status" aria-label="Bill status">
+                <option value="active">Active</option>
+                <option value="inactive">Inactive</option>
+                <option value="finished">Finished</option>
+              </select>
+              <div class="row">
+                <button type="submit" class="btn btn-primary btn-sm" id="bill-save">Save bill</button>
+                <button type="button" class="btn btn-ghost btn-sm hidden" id="bill-cancel">Cancel</button>
+              </div>
+            </section>
+          </form>
+        </div>
+
+        <div class="panel panel-accent side-income-panel card-source" style="--accent:var(--excellent)">
+          <div class="panel-title"><h3>Side-hustle income</h3></div>
+          <p class="rating-sub" style="margin:0 0 10px">Log a one-time earning on the day you receive it. It adds to that month’s available cash.</p>
+          <button type="button" class="btn btn-primary btn-sm" data-open-side-income>Log income</button>
+          <form class="add-form" id="side-income-form" hidden>
+            <section data-form-step>
+              <label for="side-income-title">What did you earn from?</label>
+              <input type="text" id="side-income-title" list="suggestions-side-income-title" placeholder="Type your own" aria-label="Income source" required maxlength="140">
+              ${UI.suggestions('side-income-title', 'Income source', incomeSuggestions)}
+            </section>
+            <section data-form-step>
+              <label for="side-income-amount">How much?</label>
+              <input type="number" id="side-income-amount" placeholder="₱ amount" aria-label="Income amount in Philippine pesos" min="0.01" max="9999999999.99" step="0.01" required>
+              ${UI.suggestionButtons('side-income-amount', 'Income amount', ['100', '500', '1000', '2000', '5000'])}
+            </section>
+            <section data-form-step>
+              <label for="side-income-scope">Income for</label>
+              <select id="side-income-scope" aria-label="Income use"><option value="personal">Personal</option><option value="business">Business</option></select>
+              <label for="side-income-date">When?</label>
+              <input type="date" id="side-income-date" value="${date}" required aria-label="Earning date">
+              <button type="submit" class="btn btn-primary btn-sm">Add earning</button>
+            </section>
+          </form>
+        </div>
+
     `;
   }
 
@@ -271,7 +334,7 @@ const PageMoney = (() => {
       <div class="list-item">
         <div class="grow" data-edit="${e.id}" data-title="${escapeHtml(e.title)}" data-amount="${e.amount}" data-kind="${e.kind}">
           <div class="title">${icon(e.category)} ${escapeHtml(e.title)}</div>
-          <div class="meta">${escapeHtml(e.category || 'Other')} · ${DateUtil.label(e.expense_date || AppState.date)}</div>
+          <div class="meta">${escapeHtml(e.category || 'Other')} · ${e.scope === 'business' ? 'Business' : 'Personal'} · ${DateUtil.label(String(e.expense_date || AppState.date).slice(0, 10))}</div>
         </div>
         <span class="pts-chip" style="color:${isIncome ? 'var(--excellent)' : 'var(--needs-work)'}">
           ${isIncome ? '+' : '-'}₱${Number(e.amount).toFixed(2)}
@@ -286,12 +349,12 @@ const PageMoney = (() => {
       <div class="bill-row">
         <div class="grow">
           <div class="title">${escapeHtml(bill.title)} <span class="pts-chip">₱${formatMoney(bill.amount)}/mo</span></div>
-          <div class="meta">${escapeHtml(bill.category)} · Due day ${bill.due_day} · Starts ${DateUtil.label(bill.start_month)}</div>
+          <div class="meta">${escapeHtml(bill.category)} · ${bill.scope === 'business' ? 'Business' : 'Personal'} · Due day ${bill.due_day} · Starts ${DateUtil.label(bill.start_month)}</div>
         </div>
         <select data-bill-status="${bill.id}" aria-label="${escapeHtml(bill.title)} status">
           ${['active', 'inactive', 'finished'].map((status) => `<option value="${status}" ${bill.status === status ? 'selected' : ''}>${status[0].toUpperCase() + status.slice(1)}</option>`).join('')}
         </select>
-        <button type="button" class="btn btn-ghost btn-sm" data-bill-edit="${bill.id}" data-title="${escapeHtml(bill.title)}" data-category="${escapeHtml(bill.category)}" data-amount="${bill.amount}" data-due-day="${bill.due_day}" data-status="${bill.status}" aria-label="Edit ${escapeHtml(bill.title)}">Edit</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-bill-edit="${bill.id}" data-title="${escapeHtml(bill.title)}" data-category="${escapeHtml(bill.category)}" data-scope="${escapeHtml(bill.scope || 'personal')}" data-amount="${bill.amount}" data-due-day="${bill.due_day}" data-status="${bill.status}" aria-label="Edit ${escapeHtml(bill.title)}">Edit</button>
       </div>
     `;
   }
@@ -302,7 +365,7 @@ const PageMoney = (() => {
       <div class="bill-occurrence-row">
         <div class="grow">
           <div class="title">${escapeHtml(occurrence.title)} <span class="pts-chip">${paid ? 'Paid' : 'Unpaid'}</span></div>
-          <div class="meta">Due ${DateUtil.label(occurrence.due_date)} · ${paid ? `Paid ${DateUtil.label(String(occurrence.paid_at).slice(0, 10))}` : 'Reserved from available balance'}</div>
+          <div class="meta">${occurrence.scope === 'business' ? 'Business' : 'Personal'} · Due ${DateUtil.label(occurrence.due_date)} · ${paid ? `Paid ${DateUtil.label(String(occurrence.paid_at).slice(0, 10))}` : 'Reserved from available balance'}</div>
         </div>
         <strong class="bill-occurrence-amount">₱${formatMoney(occurrence.amount)}</strong>
         <button type="button" class="btn btn-ghost btn-sm" data-bill-payment="${occurrence.bill_id}" data-bill-month="${occurrence.bill_month}" data-paid="${paid}">
@@ -358,13 +421,19 @@ const PageMoney = (() => {
         </div>
         <p class="rating-sub" style="margin:0 0 10px">Set aside money for goals and irregular expenses. Contributions reduce this month’s available cash without being counted as spending; withdrawals return to available cash.</p>
         ${funds.length ? funds.map(savingsFundRow).join('') : '<p class="empty-state">Create a fund for an emergency cushion, travel, annual fees, or another goal.</p>'}
-        <form class="add-form" id="savings-fund-form">
-          <div class="row">
-            <input id="savings-fund-title" type="text" list="suggestions-savings-fund-title" required maxlength="140" placeholder="Fund name (e.g. Emergency savings)" aria-label="Savings goal name">
+        <button type="button" class="btn btn-primary btn-sm" data-open-savings-fund>Create savings fund</button>
+        <form class="add-form" id="savings-fund-form" hidden>
+          <section data-form-step>
+            <label for="savings-fund-title">What are you saving for?</label>
+            <input id="savings-fund-title" type="text" list="suggestions-savings-fund-title" required maxlength="140" placeholder="Type your own" aria-label="Savings goal name">
+            ${UI.suggestions('savings-fund-title', 'Savings goal name', suggestions)}
+          </section>
+          <section data-form-step>
+            <label for="savings-fund-target">Target amount</label>
             <input id="savings-fund-target" type="number" min="0.01" max="9999999999.99" step="0.01" required placeholder="Target amount" aria-label="Savings target in Philippine pesos">
-          </div>
-          ${UI.suggestions('savings-fund-title', 'Savings goal name', suggestions)}
-          <button type="submit" class="btn btn-primary btn-sm">Create savings fund</button>
+            ${UI.suggestionButtons('savings-fund-target', 'Target', ['1000', '5000', '10000', '25000', '50000'])}
+            <button type="submit" class="btn btn-primary btn-sm">Save savings fund</button>
+          </section>
         </form>
         <p class="meta">Fund activity uses the selected date: ${DateUtil.label(date)}.</p>
       </div>
@@ -411,46 +480,62 @@ const PageMoney = (() => {
       });
     });
 
-    el.querySelectorAll('[data-focus-budget]').forEach((button) => {
-      button.addEventListener('click', () => el.querySelector('#budget-input').focus());
+    const budgetForm = el.querySelector('#budget-form');
+    let budgetDialog;
+    el.querySelectorAll('[data-open-budget]').forEach((button) => {
+      button.addEventListener('click', () => {
+        budgetDialog = UI.showForm(budgetForm, 'Set daily spending limit');
+      });
     });
-
-    el.querySelector('#budget-form').addEventListener('submit', async (e) => {
+    budgetForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const val = el.querySelector('#budget-input').value;
+      const val = budgetForm.querySelector('#budget-input').value;
       if (val === '') {
         UI.toast('Enter a daily spending limit.');
         return;
       }
       try {
         await Api.put('/money/budget', { budget_date: date, daily_limit: Number(val) });
+        budgetDialog?.close();
         render(el);
       } catch (error) {
         UI.toast(error.message);
       }
     });
 
-    el.querySelector('#allowance-form').addEventListener('submit', async (e) => {
+    const allowanceForm = el.querySelector('#allowance-form');
+    let allowanceDialog;
+    el.querySelector('[data-open-allowance]').addEventListener('click', () => {
+      allowanceDialog = UI.showForm(allowanceForm, 'Set monthly allowance');
+    });
+    allowanceForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const input = el.querySelector('#allowance-input');
+      const input = allowanceForm.querySelector('#allowance-input');
       if (input.value === '') {
         UI.toast('Enter a monthly allowance amount.');
         return;
       }
       try {
         await Api.put('/money/allowance', { allowance_month: `${date.slice(0, 7)}-01`, amount: Number(input.value) });
+        allowanceDialog?.close();
         render(el);
       } catch (error) {
         UI.toast(error.message);
       }
     });
 
-    el.querySelector('#savings-fund-form').addEventListener('submit', async (e) => {
+    const savingsFundForm = el.querySelector('#savings-fund-form');
+    let savingsFundDialog;
+    el.querySelector('[data-open-savings-fund]').addEventListener('click', () => {
+      savingsFundDialog = UI.showForm(savingsFundForm, 'Create savings fund');
+    });
+    savingsFundForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const title = el.querySelector('#savings-fund-title').value.trim();
-      const target = Number(el.querySelector('#savings-fund-target').value);
+      const title = savingsFundForm.querySelector('#savings-fund-title').value.trim();
+      const target = Number(savingsFundForm.querySelector('#savings-fund-target').value);
       try {
         await Api.post('/savings', { title, target_amount: target });
+        savingsFundDialog?.close();
         render(el);
       } catch (error) {
         UI.toast(error.message);
@@ -488,7 +573,7 @@ const PageMoney = (() => {
       button.addEventListener('click', async () => {
         const kind = button.dataset.savingsAction;
         try {
-          const amount = await UI.prompt(`${kind === 'save' ? 'How much would you like to set aside?' : 'How much would you like to withdraw?'}`);
+          const amount = await UI.prompt(`${kind === 'save' ? 'How much would you like to set aside?' : 'How much would you like to withdraw?'}`, '', ['100', '500', '1000', '2000']);
           if (amount === null) return;
           const value = Number(amount);
           if (!Number.isFinite(value) || value <= 0) {
@@ -508,45 +593,56 @@ const PageMoney = (() => {
     });
 
     const billForm = el.querySelector('#bill-form');
+    let billDialog;
     const resetBillForm = () => {
       billForm.reset();
-      el.querySelector('#bill-id').value = '';
-      el.querySelector('#bill-status').value = 'active';
-      el.querySelector('#bill-save').textContent = 'Add monthly bill';
-      el.querySelector('#bill-cancel').classList.add('hidden');
+      billForm.querySelector('#bill-id').value = '';
+      billForm.querySelector('#bill-scope').value = 'personal';
+      billForm.querySelector('#bill-status').value = 'active';
+      billForm.querySelector('#bill-save').textContent = 'Save bill';
+      billForm.querySelector('#bill-cancel').classList.add('hidden');
     };
+    el.querySelector('[data-open-bill]').addEventListener('click', () => {
+      resetBillForm();
+      billDialog = UI.showForm(billForm, 'Add monthly bill');
+    });
     billForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const billId = el.querySelector('#bill-id').value;
+      const billId = billForm.querySelector('#bill-id').value;
       const body = {
-        title: el.querySelector('#bill-title').value.trim(),
-        category: el.querySelector('#bill-category').value,
-        amount: Number(el.querySelector('#bill-amount').value),
-        due_day: Number(el.querySelector('#bill-due-day').value),
-        status: el.querySelector('#bill-status').value,
+        title: billForm.querySelector('#bill-title').value.trim(),
+        category: billForm.querySelector('#bill-category').value,
+        scope: billForm.querySelector('#bill-scope').value,
+        amount: Number(billForm.querySelector('#bill-amount').value),
+        due_day: Number(billForm.querySelector('#bill-due-day').value),
+        status: billForm.querySelector('#bill-status').value,
       };
       try {
         if (billId) await Api.patch(`/money/bills/${billId}`, body);
         else await Api.post('/money/bills', body);
+        billDialog?.close();
         resetBillForm();
         render(el);
       } catch (error) {
         UI.toast(error.message);
       }
     });
-    el.querySelector('#bill-cancel').addEventListener('click', resetBillForm);
+    billForm.querySelector('#bill-cancel').addEventListener('click', () => {
+      resetBillForm();
+      billDialog?.close();
+    });
     el.querySelectorAll('[data-bill-edit]').forEach((button) => {
       button.addEventListener('click', () => {
-        el.querySelector('#bill-id').value = button.dataset.billEdit;
-        el.querySelector('#bill-title').value = button.dataset.title;
-        el.querySelector('#bill-category').value = button.dataset.category;
-        el.querySelector('#bill-amount').value = button.dataset.amount;
-        el.querySelector('#bill-due-day').value = button.dataset.dueDay;
-        el.querySelector('#bill-status').value = button.dataset.status;
-        el.querySelector('#bill-save').textContent = 'Save bill changes';
-        el.querySelector('#bill-cancel').classList.remove('hidden');
-        billForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
-        el.querySelector('#bill-title').focus();
+        billForm.querySelector('#bill-id').value = button.dataset.billEdit;
+        billForm.querySelector('#bill-title').value = button.dataset.title;
+        billForm.querySelector('#bill-category').value = button.dataset.category;
+        billForm.querySelector('#bill-scope').value = button.dataset.scope || 'personal';
+        billForm.querySelector('#bill-amount').value = button.dataset.amount;
+        billForm.querySelector('#bill-due-day').value = button.dataset.dueDay;
+        billForm.querySelector('#bill-status').value = button.dataset.status;
+        billForm.querySelector('#bill-save').textContent = 'Save bill changes';
+        billForm.querySelector('#bill-cancel').classList.remove('hidden');
+        billDialog = UI.showForm(billForm, 'Edit monthly bill');
       });
     });
     el.querySelectorAll('[data-bill-status]').forEach((select) => {
@@ -579,11 +675,16 @@ const PageMoney = (() => {
       });
     });
 
-    el.querySelector('#side-income-form').addEventListener('submit', async (e) => {
+    const sideIncomeForm = el.querySelector('#side-income-form');
+    let sideIncomeDialog;
+    el.querySelector('[data-open-side-income]').addEventListener('click', () => {
+      sideIncomeDialog = UI.showForm(sideIncomeForm, 'Log income');
+    });
+    sideIncomeForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const title = el.querySelector('#side-income-title').value.trim();
-      const amount = Number(el.querySelector('#side-income-amount').value);
-      const earningDate = el.querySelector('#side-income-date').value;
+      const title = sideIncomeForm.querySelector('#side-income-title').value.trim();
+      const amount = Number(sideIncomeForm.querySelector('#side-income-amount').value);
+      const earningDate = sideIncomeForm.querySelector('#side-income-date').value;
       if (!title || !amount || !earningDate) return;
       try {
         await Api.post('/money', {
@@ -591,27 +692,36 @@ const PageMoney = (() => {
           title,
           amount,
           category: 'Freelance',
+          scope: sideIncomeForm.querySelector('#side-income-scope').value,
           kind: 'income',
         });
+        sideIncomeDialog?.close();
         render(el);
       } catch (error) {
         UI.toast(error.message);
       }
     });
 
-    el.querySelector('#expense-form').addEventListener('submit', async (e) => {
+    const expenseForm = el.querySelector('#expense-form');
+    let expenseDialog;
+    el.querySelector('[data-open-transaction]').addEventListener('click', () => {
+      expenseDialog = UI.showForm(expenseForm, 'Add transaction');
+    });
+    expenseForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const title = document.getElementById('exp-title').value.trim();
-      const amount = Number(document.getElementById('exp-amount').value);
+      const title = expenseForm.querySelector('#exp-title').value.trim();
+      const amount = Number(expenseForm.querySelector('#exp-amount').value);
       if (!title || !amount) return;
       try {
         await Api.post('/money', {
           expense_date: date,
           title,
           amount,
-          category: el.querySelector('#exp-category').value,
-          kind: el.querySelector('#exp-kind').value,
+          category: expenseForm.querySelector('#exp-category').value,
+          kind: expenseForm.querySelector('#exp-kind').value,
+          scope: expenseForm.querySelector('#exp-scope').value,
         });
+        expenseDialog?.close();
         render(el);
       } catch (error) {
         UI.toast(error.message);

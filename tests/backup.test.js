@@ -26,10 +26,11 @@ test('normalizeBackup keeps valid rows and counts invalid ones as skipped', () =
     milestones: [{ milestone_key: 'streak_3', label: '3-Day Streak', achieved_at: '2026-09-10T00:00:00Z' }],
   });
 
-  assert.deepEqual(data.tasks, [{ task_date: '2026-09-15', period: 'AM', title: 'Stretch', done: true, points: 15 }]);
+  assert.deepEqual(data.tasks, [{ task_date: '2026-09-15', period: 'AM', title: 'Stretch', area: 'personal', done: true, points: 15 }]);
   assert.equal(data.expenses.length, 1);
   assert.equal(data.expenses[0].amount, 120.46);
   assert.equal(data.expenses[0].kind, 'income');
+  assert.equal(data.expenses[0].scope, 'personal');
   assert.equal(data.schedule[0].status, 'pending');
   assert.equal(data.goals[0].completed, true);
   assert.equal(data.reflections[0].mood, 'steady');
@@ -37,6 +38,15 @@ test('normalizeBackup keeps valid rows and counts invalid ones as skipped', () =
   assert.equal(data.milestones[0].achieved_at, '2026-09-10T00:00:00.000Z');
   assert.equal(accepted, 7);
   assert.equal(skipped, 5);
+});
+
+test('normalizeBackup retains valid task areas and money scopes', () => {
+  const { data } = normalizeBackup({
+    tasks: [{ task_date: '2026-09-15', period: 'PM', title: 'Plan launch', area: 'business' }],
+    expenses: [{ expense_date: '2026-09-15', title: 'Office supplies', amount: 25, scope: 'business' }],
+  });
+  assert.equal(data.tasks[0].area, 'business');
+  assert.equal(data.expenses[0].scope, 'business');
 });
 
 test('normalizeBackup tolerates garbage payloads', () => {

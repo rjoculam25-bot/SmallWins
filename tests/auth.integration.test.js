@@ -125,7 +125,7 @@ test('signup, login, and task access are isolated per account', { skip: !databas
     assert.equal(Number((await cashflow.json()).balance), 850);
     const backupResponse = await fetch(`${baseUrl}/api/export`, { headers: headers(owner.body.token) });
     const backup = await backupResponse.json();
-    assert.equal(backup.version, 11);
+    assert.equal(backup.version, 12);
     assert.equal(backup.account.username, owner.body.user.username);
     assert.equal(backup.account.avatar, null);
     const backupFund = backup.savings_funds.find((row) => row.export_key === fund.export_key);
@@ -203,8 +203,8 @@ test('signup, login, and task access are isolated per account', { skip: !databas
     assert.equal(futureStrip.status, 200);
     const futureStripBody = await futureStrip.json();
     assert.equal(futureStripBody.days.length, 7);
-    assert.equal(futureStripBody.days[0].date, '2027-01-01');
-    assert.equal(futureStripBody.days[6].date, '2027-01-07');
+    assert.equal(futureStripBody.days[0].date, '2026-12-28');
+    assert.equal(futureStripBody.days[6].date, '2027-01-03');
 
     const taskBody = { task_date: '2026-01-01', period: 'AM', title: 'Private task' };
     const idempotencyKey = crypto.randomUUID();

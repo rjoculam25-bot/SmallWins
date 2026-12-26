@@ -4,7 +4,7 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
 <title>Small Wins — Daily Progress Tracker</title>
-<meta name="theme-color" content="#12141C" />
+<meta name="theme-color" content="#1B2F52" />
 <link rel="icon" type="image/png" href="/icons/icon-192.png">
 <link rel="manifest" href="/manifest.json">
 <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
@@ -13,6 +13,7 @@
 <meta name="apple-mobile-web-app-title" content="Small Wins">
 <script src="/vendor/chart.umd.js"></script>
 <link rel="stylesheet" href="/css/style.css">
+<link rel="stylesheet" href="/css/theme.css">
 <script src="/js/theme-init.js"></script>
 </head>
 <body>
@@ -28,7 +29,7 @@
         <span class="brand-mark">SW</span>
         <h1>Small Wins</h1>
       </div>
-      <p class="auth-tagline">Your discipline, scored daily.<br><small>Check things off, grow your streak, level up.</small></p>
+      <p class="auth-tagline">A daily record of what you set out to do.<br><small>Tasks, money, movement, meals and plans in one place.</small></p>
       <p class="brand-credit">Developed by <strong>Your Trusted Guy</strong></p>
       <form id="login-form" class="auth-form">
         <label>Email<input type="email" id="login-email" required autocomplete="email"></label>
@@ -71,7 +72,7 @@
     <aside class="desktop-sidebar" aria-label="App navigation">
       <a class="sidebar-brand" href="#/" aria-label="Small Wins home">
         <span class="brand-mark" aria-hidden="true">SW</span>
-        <span><strong>Small Wins</strong><small>Build a life that feels good</small></span>
+        <span><strong>Small Wins</strong><small>Daily record</small></span>
       </a>
       <p class="sidebar-label">YOUR SPACE</p>
       <nav class="desktop-nav" aria-label="Main navigation">
@@ -85,7 +86,7 @@
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M12 2v20M17 6.5c0-1.9-2.2-3-5-3s-5 1.2-5 3 2.2 2.7 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Money</span>
         </a>
         <a href="#/body" class="nav-item" data-route="/body">
-          <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M6.5 6.5 4 9l3 3-3 3 2.5 2.5L9 15l3 3 3-3 2.5 2.5L20 15l-3-3 3-3-2.5-2.5L15 9l-3-3-3 3z" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Body</span>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z" /> <path d="m2.5 21.5 1.4-1.4" /> <path d="m20.1 3.9 1.4-1.4" /> <path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z" /> <path d="m9.6 14.4 4.8-4.8" /></svg><span>Body</span>
         </a>
         <a href="#/schedule" class="nav-item" data-route="/schedule">
           <svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Agenda</span>
@@ -130,19 +131,19 @@
 
     <button id="fab" class="fab" type="button" aria-label="Quick add"><svg viewBox="0 0 24 24" fill="none"><path d="M12 5v14M5 12h14" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg></button>
     <nav class="bottom-nav" aria-label="Primary navigation">
-      <a href="#/" class="nav-item">
+      <a href="#/" class="nav-item" data-route="/">
         <svg viewBox="0 0 24 24" fill="none"><path d="M4 11.5 12 4l8 7.5M6 10v9h5v-5h2v5h5v-9" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Home</span>
       </a>
-      <a href="#/tasks" class="nav-item">
+      <a href="#/tasks" class="nav-item" data-route="/tasks">
         <svg viewBox="0 0 24 24" fill="none"><path d="M9 11l2 2 4-4M5 5h14v14H5z" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Tasks</span>
       </a>
-      <a href="#/money" class="nav-item">
+      <a href="#/money" class="nav-item" data-route="/money">
         <svg viewBox="0 0 24 24" fill="none"><path d="M12 2v20M17 6.5c0-1.9-2.2-3-5-3s-5 1.2-5 3 2.2 2.7 5 3 5 1.1 5 3-2.2 3-5 3-5-1.1-5-3" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Money</span>
       </a>
-      <a href="#/schedule" class="nav-item">
+      <a href="#/schedule" class="nav-item" data-route="/schedule">
         <svg viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="8.5" stroke="currentColor" stroke-width="1.7"/><path d="M12 7.5V12l3 2" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
         <span>Agenda</span>
       </a>
@@ -152,20 +153,22 @@
       </button>
     </nav>
     <nav id="mobile-more-menu" class="mobile-more-menu hidden" aria-label="More sections">
-      <a href="#/body" class="nav-item"><span class="more-menu-icon" aria-hidden="true">◈</span><span>Body</span></a>
-      <a href="#/stats" class="nav-item"><span class="more-menu-icon" aria-hidden="true">↗</span><span>Progress</span></a>
-      <a href="#/goals" class="nav-item"><span class="more-menu-icon" aria-hidden="true">◎</span><span>Goals</span></a>
-      <a href="#/settings" class="nav-item"><span class="more-menu-icon" aria-hidden="true">⚙</span><span>Settings</span></a>
+      <a href="#/body" class="nav-item" data-route="/body"><span class="more-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M17.596 12.768a2 2 0 1 0 2.829-2.829l-1.768-1.767a2 2 0 0 0 2.828-2.829l-2.828-2.828a2 2 0 0 0-2.829 2.828l-1.767-1.768a2 2 0 1 0-2.829 2.829z" /> <path d="m2.5 21.5 1.4-1.4" /> <path d="m20.1 3.9 1.4-1.4" /> <path d="M5.343 21.485a2 2 0 1 0 2.829-2.828l1.767 1.768a2 2 0 1 0 2.829-2.829l-6.364-6.364a2 2 0 1 0-2.829 2.829l1.768 1.767a2 2 0 0 0-2.828 2.829z" /> <path d="m9.6 14.4 4.8-4.8" /></svg></span><span>Body</span></a>
+      <a href="#/stats" class="nav-item" data-route="/stats"><span class="more-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3v16a2 2 0 0 0 2 2h16" /> <path d="M18 17V9" /> <path d="M13 17V5" /> <path d="M8 17v-3" /></svg></span><span>Progress</span></a>
+      <a href="#/goals" class="nav-item" data-route="/goals"><span class="more-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10" /> <circle cx="12" cy="12" r="6" /> <circle cx="12" cy="12" r="2" /></svg></span><span>Goals</span></a>
+      <a href="#/settings" class="nav-item" data-route="/settings"><span class="more-menu-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2" /> <circle cx="12" cy="7" r="4" /></svg></span><span>Settings</span></a>
     </nav>
   </div>
 </div>
 
 <script src="/js/api.js"></script>
+<script src="/js/icons.js"></script>
 <script src="/js/ui.js"></script>
 <script src="/js/push.js"></script>
 <script src="/js/install.js"></script>
 <script src="/js/backup-crypto.js"></script>
 <script src="/js/ical-import.js"></script>
+<script src="/js/week-strip.js"></script>
 <script src="/js/pages/dashboard.js"></script>
 <script src="/js/pages/tasks.js"></script>
 <script src="/js/pages/money.js"></script>
@@ -174,6 +177,8 @@
 <script src="/js/pages/stats.js"></script>
 <script src="/js/pages/goals.js"></script>
 <script src="/js/pages/settings.js"></script>
+<script src="/js/cards.js"></script>
+<script src="/js/polish.js"></script>
 <script src="/js/app.js"></script>
 </body>
 </html>

@@ -5,6 +5,7 @@ const { todayKey } = require('../utils/date');
 
 const router = express.Router();
 router.use(requireAuth);
+const TASK_AREAS = new Set(['personal', 'work', 'business', 'health', 'learning', 'home']);
 
 router.get('/', async (req, res) => {
   const r = await pool.query('SELECT * FROM recurring_tasks WHERE user_id = $1 ORDER BY id', [req.userId]);
@@ -12,15 +13,15 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { title, period, points, weekdays, start_date } = req.body;
+  const { title, period, points, weekdays, start_date, area = 'personal' } = req.body;
   const days = Array.isArray(weekdays) ? [...new Set(weekdays.map(Number))].filter((d) => d >= 0 && d <= 6) : [0, 1, 2, 3, 4, 5, 6];
-  if (!title || !String(title).trim() || !['AM', 'PM'].includes(period) || !days.length) {
+  if (!title || !String(title).trim() || !['AM', 'PM'].includes(period) || !days.length || !TASK_AREAS.has(area)) {
     return res.status(400).json({ error: 'A title, a period (AM/PM) and at least one weekday are required.' });
   }
   const pts = Math.min(100, Math.max(1, Number(points) || 10));
   const r = await pool.query(
-    'INSERT INTO recurring_tasks (user_id, title, period, points, weekdays, start_date) VALUES ($1,$2,$3,$4,$5,COALESCE($6::date, $7::date)) RETURNING *',
-    [req.userId, String(title).trim().slice(0, 140), period, pts, days, start_date || null, todayKey()]
+    'INSERT INTO recurring_tasks (user_id, title, period, points, weekdays, start_date, area) VALUES ($1,$2,$3,$4,$5,COALESCE($6::date, $7::date),$8) RETURNING *',
+    [req.userId, String(title).trim().slice(0, 140), period, pts, days, start_date || null, todayKey(), area]
   );
   res.status(201).json(r.rows[0]);
 });

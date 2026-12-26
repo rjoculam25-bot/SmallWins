@@ -1,6 +1,5 @@
 const PageDashboard = (() => {
   let renderVersion = 0;
-  let dateControlsVersion = 0;
 
   function ratingDisplayLabel(rating) {
     return rating === 'Room to Adjust' ? 'Growing' : rating;
@@ -17,14 +16,13 @@ const PageDashboard = (() => {
     }
     const date = AppState.date || DateUtil.today();
     const version = ++renderVersion;
-    const controlsVersion = ++dateControlsVersion;
     const [data, strip, profile, upcomingEvents] = await Promise.all([
       Api.get(`/dashboard?date=${date}`),
       Api.get(`/dashboard/strip?date=${date}`).catch(() => null),
       Api.get('/auth/me').catch(() => Api.getUser() || {}),
       Api.get(`/schedule/upcoming?from=${DateUtil.today()}`),
     ]);
-    if (version !== renderVersion || controlsVersion !== dateControlsVersion) return;
+    if (version !== renderVersion) return;
     data.shareExtras = {
       past: (strip && Array.isArray(strip.past)) ? strip.past : [],
       link: buildShareLink(profile && profile.username),
@@ -45,52 +43,27 @@ const PageDashboard = (() => {
   }
 
   function renderDateControls(controls, strip, date, el) {
-    const selectedDay = strip && strip.days && strip.days.find((day) => day.date === date);
+    if (!controls.querySelector('.week-host')) {
+      controls.innerHTML = '<section class="greeting"></section><div class="week-host"></div>';
+    }
     const hour = new Date().getHours();
     const hello = hour < 12 ? 'Good morning' : hour < 18 ? 'Good afternoon' : 'Good evening';
     const first = ((Api.getUser() || {}).name || '').split(' ')[0];
-    controls.innerHTML = `<section class="greeting">
-        <span class="eyebrow">SMALL WINS · DAILY CHECK-IN</span>
+    controls.querySelector('.greeting').innerHTML = `<span class="eyebrow">SMALL WINS · DAILY CHECK-IN</span>
         <h2>${hello}${first ? ', ' + escapeHtml(first) : ''}</h2>
-        <p>Small steps add up over time. Today’s win counts at any size.</p>
-      </section>
-      ${stripHtml(strip, date, selectedDay && selectedDay.percentage)}
-      <div class="date-nav">
-        <button data-nav="-1" type="button" aria-label="Previous day">‹</button>
-        <div class="date-label">${DateUtil.label(date)}</div>
-        <button data-nav="1" type="button" aria-label="Next day">›</button>
-      </div>
-      <div class="selected-day-actions" aria-label="Plan for ${DateUtil.label(date)}">
-        <a class="btn btn-ghost btn-sm" href="#/tasks">+ Task</a>
-        <a class="btn btn-ghost btn-sm" href="#/schedule">+ Agenda</a>
-      </div>`;
-    const weekStrip = controls.querySelector('.week-strip');
-    if (weekStrip) requestAnimationFrame(() => weekStrip.classList.add('week-strip-enter'));
-    wireDateControls(controls, el);
+        <p>Small steps add up over time. Today’s win counts at any size.</p>`;
+    showWeek(controls, strip, date, el);
   }
 
-  function wireDateControls(controls, el) {
-    controls.querySelectorAll('[data-goto]').forEach((button) => {
-      button.addEventListener('click', () => {
-        AppState.date = button.dataset.goto;
-        render(el);
-      });
+  function showWeek(controls, strip, date, el) {
+    const activity = strip && strip.days
+      ? Object.fromEntries(strip.days.map((day) => [day.date, day.activity])) : null;
+    WeekStrip.mount(controls.querySelector('.week-host'), 'home', date, activity, (next) => {
+      AppState.date = next;
+      // Move the highlight at once; the day's details follow when they load.
+      showWeek(controls, DateUtil.weekStart(next) === DateUtil.weekStart(date) ? strip : null, next, el);
+      render(el);
     });
-    controls.querySelectorAll('[data-nav]').forEach((button) => {
-      button.addEventListener('click', () => {
-        AppState.date = DateUtil.addDays(AppState.date || DateUtil.today(), Number(button.dataset.nav));
-        refreshDateControls(el);
-      });
-    });
-  }
-
-  async function refreshDateControls(el) {
-    const date = AppState.date || DateUtil.today();
-    const version = ++dateControlsVersion;
-    const strip = await Api.get(`/dashboard/strip?date=${date}`).catch(() => null);
-    if (version !== dateControlsVersion || AppState.date !== date) return;
-    const controls = el.querySelector('.dashboard-date-controls');
-    if (controls) renderDateControls(controls, strip, date, el);
   }
 
   function template(data, date, strip, profile) {
@@ -123,7 +96,6 @@ const PageDashboard = (() => {
         </button>
         ${dailyBriefModal(pendingTasks, pendingAgenda)}
       ` : ''}
-      ${pushNudgeHtml()}
 
       <div class="panel score-hero">
         <div class="score-ring ${pct == null ? '' : 'animated'}" data-pct="${pct ?? ''}" style="${ringStyle}">
@@ -135,32 +107,42 @@ const PageDashboard = (() => {
         <div>
           <p class="rating-label" style="color:${color}">${pct == null ? 'A fresh start' : ratingDisplayLabel(s.rating)}</p>
           <p class="rating-sub">${pct == null ? `Nothing planned yet for ${DateUtil.label(date).toLowerCase()}.` : `${s.earned} of ${s.possible} points earned`}</p>
+          ${pct == null ? '' : `<p class="score-left">${s.earned < s.possible ? `${s.possible - s.earned} points still open` : 'Everything planned is done'}</p>`}
         </div>
       </div>
+      <div class="dashboard-cards-host"></div>
       <p class="score-context">A score is information, not a judgment. Rest days with nothing planned stay unscored. Small steps can grow into meaningful change—at your pace.</p>
       ${scoreBreakdown(s, date)}
 
       <div class="section-label">${DateUtil.label(date)} at a glance</div>
       <div class="stat-grid">
         <a class="stat-card" href="#/tasks" style="--accent:var(--tasks)">
+          <span class="sc-icon">${Icons.get('circle-check')}</span>
           <div class="sc-label">Tasks</div>
           <div class="sc-value">${data.tasks.filter((task) => task.done).length}/${data.tasks.length} complete</div>
           <div class="sc-note">${pendingTasks.length ? `${pendingTasks.length} left to do` : data.tasks.length ? 'All caught up' : 'Add a small win'}</div>
+          <div class="sc-bar"><i style="width:${data.tasks.length ? Math.round(100 * data.tasks.filter((task) => task.done).length / data.tasks.length) : 0}%"></i></div>
         </a>
         <a class="stat-card" href="#/money" style="--accent:var(--money)">
+          <span class="sc-icon">${Icons.get('wallet')}</span>
           <div class="sc-label">Money spent</div>
           <div class="sc-value">₱${data.totalSpent.toFixed(0)}${data.budget ? ` / ₱${Number(data.budget.daily_limit).toFixed(0)}` : ''}</div>
           <div class="sc-note">${data.budget ? 'of your daily budget' : 'Track today’s spending'}</div>
+          ${data.budget ? `<div class="sc-bar"><i style="width:${Math.min(100, Math.round(100 * data.totalSpent / (Number(data.budget.daily_limit) || 1)))}%"></i></div>` : ''}
         </a>
         <a class="stat-card" href="#/body" style="--accent:var(--body)">
+          <span class="sc-icon">${Icons.get('dumbbell')}</span>
           <div class="sc-label">Body &amp; meals</div>
           <div class="sc-value">${workoutsDone}/${data.workouts.length} workouts</div>
           <div class="sc-note">${dietEaten}/${data.diet.length} meals logged</div>
+          <div class="sc-bar"><i style="width:${(data.workouts.length + data.diet.length) ? Math.round(100 * (workoutsDone + dietEaten) / (data.workouts.length + data.diet.length)) : 0}%"></i></div>
         </a>
         <a class="stat-card" href="#/schedule" style="--accent:var(--agenda)">
+          <span class="sc-icon">${Icons.get('calendar-days')}</span>
           <div class="sc-label">Agenda</div>
           <div class="sc-value">${agendaDone}/${data.schedule.length} complete</div>
           <div class="sc-note">${pendingAgenda.length ? `${pendingAgenda.length} still ahead` : data.schedule.length ? 'You’re all set' : 'Plan what matters'}</div>
+          <div class="sc-bar"><i style="width:${data.schedule.length ? Math.round(100 * agendaDone / data.schedule.length) : 0}%"></i></div>
         </a>
       </div>
 
@@ -169,14 +151,7 @@ const PageDashboard = (() => {
 
       ${upcomingEventsHtml(data.upcomingEvents, DateUtil.today())}
 
-      <details class="dashboard-secondary">
-        <summary>More details</summary>
       ${recapHtml(strip)}
-      <div class="halfday-row">
-        ${halfCard('AM', s.am)}
-        ${halfCard('PM', s.pm)}
-      </div>
-
       ${localStorage.getItem('selfup_sharing_enabled') !== 'false' ? `<div class="panel share-panel">
         <div class="panel-title"><h3>Your progress, beautifully told</h3><span class="share-private-note">You choose what to share</span></div>
         <p class="rating-sub share-intro">Create a clean progress image for Stories or your feed.</p>
@@ -201,7 +176,15 @@ const PageDashboard = (() => {
         <p class="share-platform-note">Only your chosen username, profile picture, score, counts, streak, and 7-day bars are included.</p>
       </div>` : ''}
 
+      <details class="dashboard-secondary">
+        <summary>Morning and evening</summary>
+      <div class="halfday-row">
+        ${halfCard('AM', s.am)}
+        ${halfCard('PM', s.pm)}
+      </div>
+
       </details>
+      ${pushNudgeHtml()}
     `;
   }
 
@@ -297,18 +280,6 @@ const PageDashboard = (() => {
     });
   }
 
-  function stripHtml(strip, date, todayPct) {
-    if (!strip || !strip.days) return '';
-    const color = (p) => p == null ? 'var(--nodata)' : p >= 85 ? 'var(--excellent)' : p >= 65 ? 'var(--great)' : 'var(--fair)';
-    const today = DateUtil.today();
-    const risk = date === today && todayPct == null && new Date().getHours() >= 18;
-    return `<div class="panel week-strip"><div class="ws-days">${strip.days.map((d) => {
-      const dt = new Date(d.date + 'T00:00:00');
-      return `<button type="button" class="ws-day ${d.date === date ? 'sel' : ''}" data-goto="${d.date}" aria-label="${DateUtil.label(d.date)}: ${d.percentage == null ? 'no data' : d.percentage + '%'}">
-        <span>${dt.toLocaleDateString(undefined, { weekday: 'narrow' })}</span><i style="background:${color(d.percentage)}">${d.percentage == null ? '' : ''}</i><small>${d.percentage == null ? '–' : d.percentage}</small></button>`;
-    }).join('')}</div>${risk ? '<p class="ws-risk">Today can be a rest day, too. If you feel like it, there’s still room for one small win.</p>' : ''}</div>`;
-  }
-
   function recapHtml(strip) {
     const r = strip && strip.recap;
     if (!r || !r.activeDays) return '';
@@ -391,7 +362,7 @@ const PageDashboard = (() => {
     ].filter(([, part]) => part && part.possible > 0);
     if (!parts.length) return '';
     return `<details class="score-breakdown">
-      <summary>What shaped ${DateUtil.label(date).toLowerCase()}’s score?</summary>
+      <summary>What shaped ${DateUtil.label(date).replace(/^(Today|Yesterday|Tomorrow)$/, (word) => word.toLowerCase())}’s score?</summary>
       <p class="meta">A neutral breakdown of planned and completed points before your personal area weights.</p>
       <ul>${parts.map(([label, part]) => `<li><span>${label}</span><strong>${Number(part.earned)} / ${Number(part.possible)}</strong></li>`).join('')}</ul>
     </details>`;

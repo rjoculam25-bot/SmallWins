@@ -8,16 +8,18 @@ number: how disciplined today actually was.
 
 | Module    | What it does |
 |-----------|--------------|
-| **Tasks** | To-dos split into AM and PM, each worth points. Navigate by day or choose any date, including future dates. The dashboard shows AM and PM completion as two separate bars. |
-| **Money** | Set a daily spending limit, log expenses/income, set a monthly allowance that carries forward until changed, review spending pace and category trends, and manage recurring bills. Bills are forecasts until marked paid; only actual payments become expenses. Side-hustle income can be logged on the date it is earned. |
-| **Body** (Workouts + Diet) | Log gym strength sessions by Push/Pull/Legs and exercises with sets, reps, and weight; log runs by duration, distance, and optional steps; and track other activities. Track protein and calories by meal, with portion-based estimates for common market foods and meat cuts. |
+| **Tasks** | To-dos split into AM and PM, each worth points and optionally grouped into Personal, Work, Business, Health, Learning, or Home. Navigate by day or choose any date, including future dates. |
+| **Money** | Set a daily spending limit, log expenses/income as Personal or Business, compare separate totals, set a monthly allowance that carries forward until changed, review spending pace and category trends, and manage recurring bills. Bills are forecasts until marked paid; only actual payments become expenses. |
+| **Body** (Workouts + Diet) | Log gym strength sessions by Push/Pull/Legs and exercises with sets, reps, and weight; choose running, swimming, pickleball, tennis, walking, and other activities; log runs/swims by duration and distance. Track protein and calories by meal, with portion-based estimates for common market foods and meat cuts. |
 | **Agenda** | Time-boxed schedule items with a location and a planned duration, viewable by calendar week or any selected date. See each day's item count and estimated free minutes; completed items use actual duration, skipped/untimed items do not reserve time, and overlapping events are flagged. Record actual minutes when marking an item done or overtime. |
 | **Dashboard** | The home screen: one score ring for the selected day (0–100%), a rating (**Excellent / Great / Fair / Room to Adjust**), a rolling seven-day strip with quick links to add tasks or agenda items for the selected date, and a daily check-in on your weekly focus. |
 | **Stats** | Monthly line chart of your daily score, a calendar heat grid, and counts of how many Excellent/Great/Fair/Needs-Work days you've had. |
 | **Goals** | Daily focus goals with a target and unit (e.g. 3 chapters). Tap **+ / −** to log progress, tap the title or the target to edit them; a goal completes itself when progress reaches the target. Weekly momentum compares this week with last week, highlights a win and one gentle next step, and stores a weekly focus on your account. Optional private sleep, energy, and stress check-ins can inform gentle recovery suggestions without affecting scores. |
-| **Settings** | Streaks, badges and a dated milestone history, phone push-notification reminders, a light/dark theme toggle, editable name, public username and private email, password changes, personal scoring priorities, account deletion, and JSON export/import of your data. |
+| **Settings** | Streaks, badges and a dated milestone history, phone push-notification reminders, a light/dark theme toggle, customizable mobile quick-access tabs, editable name, public username and private email, password changes, personal scoring priorities, account deletion, and JSON export/import of your data. |
 
 Every module also supports **editing** an entry after you've created it (click the title/details to edit — not just toggle-done and delete), a **delete confirmation** so a stray tap can't wipe an entry, and a **"copy yesterday's [tasks/workouts/meal plan/agenda]"** button when a day starts empty, so you're not retyping the same routine every morning.
+
+Common task, workout, meal, transaction, and bill entry forms open in cancelable dialogs, so adding an item does not require scrolling to an inline form. Press Escape, tap outside, or choose Cancel to close without saving.
 
 ## Essential features to keep in the system
 
@@ -92,6 +94,9 @@ You need a PostgreSQL database to point the app at. Two ways to get one —
 pick whichever is easier on your machine.
 Use Node.js 22 or newer for local development (Node 24 is used by the
 production Docker image).
+When running `node server.js` directly against an existing database, run
+`npm run migrate` after updating the code so the new task and money context
+fields are added with safe defaults.
 
 ## Use Small Wins offline as a Windows app
 

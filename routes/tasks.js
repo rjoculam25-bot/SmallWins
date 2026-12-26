@@ -6,6 +6,7 @@ const { ensureRecurring } = require('../utils/recurring');
 
 const router = express.Router();
 router.use(requireAuth);
+const TASK_AREAS = new Set(['personal', 'work', 'business', 'health', 'learning', 'home']);
 
 // GET /api/tasks?date=2026-09-15
 router.get('/', async (req, res) => {
@@ -19,32 +20,35 @@ router.get('/', async (req, res) => {
 });
 
 router.post('/', async (req, res) => {
-  const { task_date, period, title, points } = req.body;
+  const { task_date, period, title, points, area = 'personal' } = req.body;
   if (!task_date || !period || !title) {
     return res.status(400).json({ error: 'Date, period (AM/PM), and title are required.' });
   }
+  if (!TASK_AREAS.has(area)) return res.status(400).json({ error: 'Choose a valid task area.' });
   const result = await pool.query(
-    `INSERT INTO tasks (user_id, task_date, period, title, points)
-     VALUES ($1, $2, $3, $4, COALESCE($5, 10)) RETURNING *`,
-    [req.userId, task_date, period, title, points]
+    `INSERT INTO tasks (user_id, task_date, period, title, points, area)
+     VALUES ($1, $2, $3, $4, COALESCE($5, 10), $6) RETURNING *`,
+    [req.userId, task_date, period, title, points, area]
   );
   res.status(201).json(result.rows[0]);
 });
 
 router.patch('/:id', async (req, res) => {
-  const { task_date: taskDate, title, done, points } = req.body;
+  const { task_date: taskDate, title, done, points, area } = req.body;
   if (taskDate !== undefined && (typeof taskDate !== 'string'
     || !/^\d{4}-\d{2}-\d{2}$/.test(taskDate) || toDateKey(parseDateKey(taskDate)) !== taskDate)) {
     return res.status(400).json({ error: 'Provide a valid task date.' });
   }
+  if (area !== undefined && !TASK_AREAS.has(area)) return res.status(400).json({ error: 'Choose a valid task area.' });
   const result = await pool.query(
     `UPDATE tasks SET
        task_date = COALESCE($1::date, task_date),
        title = COALESCE($2, title),
        done = COALESCE($3, done),
-       points = COALESCE($4, points)
-     WHERE id = $5 AND user_id = $6 RETURNING *`,
-    [taskDate, title, done, points, req.params.id, req.userId]
+       points = COALESCE($4, points),
+       area = COALESCE($5, area)
+     WHERE id = $6 AND user_id = $7 RETURNING *`,
+    [taskDate, title, done, points, area, req.params.id, req.userId]
   );
   if (!result.rows.length) return res.status(404).json({ error: 'Task not found.' });
   res.json(result.rows[0]);

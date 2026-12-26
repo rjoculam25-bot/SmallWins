@@ -17,9 +17,9 @@ router.get('/', async (req, res) => {
       'SELECT id, name, username, email, avatar_data AS avatar, created_at FROM users WHERE id = $1',
       [userId]
     ),
-    q(`SELECT id, to_char(task_date, 'YYYY-MM-DD') AS task_date, period, title, done, points
+    q(`SELECT id, to_char(task_date, 'YYYY-MM-DD') AS task_date, period, title, area, done, points
          FROM tasks WHERE user_id = $1 ORDER BY task_date, period, id`),
-    q(`SELECT e.id, to_char(e.expense_date, 'YYYY-MM-DD') AS expense_date, e.title, e.category, e.amount, e.kind,
+    q(`SELECT e.id, to_char(e.expense_date, 'YYYY-MM-DD') AS expense_date, e.title, e.category, e.scope, e.amount, e.kind,
               b.export_key::text AS bill_key, to_char(e.bill_month, 'YYYY-MM-DD') AS bill_month
          FROM expenses e LEFT JOIN recurring_bills b ON b.id = e.recurring_bill_id
         WHERE e.user_id = $1 ORDER BY e.expense_date, e.id`),
@@ -28,11 +28,11 @@ router.get('/', async (req, res) => {
     q(`SELECT id, to_char(allowance_month, 'YYYY-MM-DD') AS allowance_month, amount
          FROM monthly_allowances WHERE user_id = $1 ORDER BY allowance_month`),
     q(`SELECT id, export_key::text AS export_key, to_char(start_month, 'YYYY-MM-DD') AS start_month,
-              title, category, amount, due_day, status
+              title, category, scope, amount, due_day, status
          FROM recurring_bills WHERE user_id = $1 ORDER BY id`),
     q(`SELECT o.id, o.bill_id, b.export_key::text AS bill_key,
               to_char(o.bill_month, 'YYYY-MM-DD') AS bill_month,
-              to_char(o.due_date, 'YYYY-MM-DD') AS due_date, o.title, o.category, o.amount,
+              to_char(o.due_date, 'YYYY-MM-DD') AS due_date, o.title, o.category, o.scope, o.amount,
               o.status, o.paid_at, o.expense_id
          FROM bill_occurrences o JOIN recurring_bills b ON b.id = o.bill_id
         WHERE o.user_id = $1 ORDER BY o.bill_month, o.due_date, o.id`),
@@ -65,13 +65,13 @@ router.get('/', async (req, res) => {
     q(`SELECT id, name, kind, items FROM routine_templates WHERE user_id = $1 ORDER BY id`),
     q(`SELECT id, milestone_key, label, achieved_at
          FROM achievement_milestones WHERE user_id = $1 ORDER BY achieved_at`),
-    q(`SELECT id, title, period, points, weekdays,
+    q(`SELECT id, title, period, points, weekdays, area,
               to_char(start_date, 'YYYY-MM-DD') AS start_date
          FROM recurring_tasks WHERE user_id = $1 ORDER BY id`),
   ]);
 
   res.json({
-    version: 12,
+    version: 13,
     exported_at: new Date().toISOString(),
     account: account.rows[0],
     tasks,

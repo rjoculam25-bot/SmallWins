@@ -3,6 +3,8 @@
 (function () {
   try {
     var t = localStorage.getItem('selfup_theme');
-    if (t === 'light') document.documentElement.dataset.theme = 'light';
-  } catch (err) { /* storage unavailable: keep the default theme */ }
+    if (t !== 'dark') document.documentElement.dataset.theme = 'light';
+  } catch (err) { /* storage unavailable: keep the default theme */
+    document.documentElement.dataset.theme = 'light';
+  }
 })();
