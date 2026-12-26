@@ -765,6 +765,16 @@ const PageDashboard = (() => {
       : null;
     const totals = extras.totals || {};
     const level = Number.isFinite(Number(totals.level)) ? Number(totals.level) : null;
+    const xpIntoLevel = Number.isFinite(Number(totals.xpIntoLevel)) ? Number(totals.xpIntoLevel) : null;
+    const xpPerLevel = Number.isFinite(Number(totals.xpPerLevel)) && Number(totals.xpPerLevel) > 0
+      ? Number(totals.xpPerLevel)
+      : 500;
+    const levelProgress = level && xpIntoLevel !== null
+      ? Math.max(0, Math.min(100, Math.round((xpIntoLevel / xpPerLevel) * 100)))
+      : null;
+    const xpToNextLevel = levelProgress !== null
+      ? Math.max(0, xpPerLevel - xpIntoLevel)
+      : null;
     const latestMilestone = Array.isArray(totals.milestones) && totals.milestones.length
       ? totals.milestones[0].label
       : null;
@@ -783,18 +793,21 @@ const PageDashboard = (() => {
       winsCount,
       streak,
       level,
+      levelProgress,
+      xpToNextLevel,
       latestMilestone,
       sevenDayAverage,
       strongest: strongest ? strongest.label : null,
       achievement: [
         winsCount ? `${winsCount} wins logged` : 'One small win can start here',
         level ? `Level ${level}` : '',
+        levelProgress !== null ? `${Math.max(0, Math.min(100, levelProgress))}% to next level` : '',
         streak ? `${streak}-day streak` : '',
       ].filter(Boolean).join(' · '),
       past: past.map((day) => ({ date: day.date, percentage: day.percentage == null ? null : Number(day.percentage) })),
       footer: hasScore ? 'Progress, not perfection.' : 'Your journey starts with one small win.',
-      invitation: 'Want to make progress too? Start with Small Wins.',
-      cta: 'Build your own streak',
+      invitation: 'Challenge a friend to build a Small Wins streak.',
+      cta: 'Join the challenge',
       link,
       linkLabel: link ? displayLink(link) : '',
       hashtag: '#SmallWins',
@@ -907,6 +920,19 @@ const PageDashboard = (() => {
     text(card.streak ? `${card.streak}-day streak` : 'of the day’s plan', R, scoreY - 4, `400 32px ${sans}`, color.soft, 'right', 320);
     box(L, scoreY + 40, R - L, 14, color.line);
     box(L, scoreY + 40, (R - L) * Math.min(100, Number(card.score) || 0) / 100, 14, color.accent);
+
+    if (card.level != null) {
+      const levelY = scoreY + (story ? 86 : 68);
+      text(`LEVEL ${card.level}`, L, levelY, `700 34px ${sans}`, color.ink);
+      if (card.levelProgress != null) {
+        text(`${card.levelProgress}%`, R, levelY, `700 34px ${sans}`, color.accent, 'right');
+        box(L, levelY + 20, R - L, 10, color.line);
+        box(L, levelY + 20, (R - L) * card.levelProgress / 100, 10, color.accent);
+        if (card.xpToNextLevel != null) {
+          text(`${card.xpToNextLevel} XP to Level ${card.level + 1}`, R, levelY + 58, `400 28px ${sans}`, color.soft, 'right');
+        }
+      }
+    }
 
     let y = scoreY + (story ? 130 : 92);
     const row = story ? 110 : 82;

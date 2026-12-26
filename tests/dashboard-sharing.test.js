@@ -63,7 +63,7 @@ test('share card uses Small Wins branding, developer credit, and clear no-score 
   assert.equal(scored.username, 'alex_1');
   assert.equal(scored.avatar, 'data:image/jpeg;base64,ZmFrZQ==');
   assert.equal(scored.developer, 'Developed by Your Trusted Guy');
-  assert.equal(scored.invitation, 'Want to make progress too? Start with Small Wins.');
+  assert.equal(scored.invitation, 'Challenge a friend to build a Small Wins streak.');
   assert.equal(scored.hashtag, '#SmallWins');
 
   const noScore = buildAchievementCardContent(dashboardData({
@@ -170,7 +170,7 @@ test('the card includes honest achievement and seven-day facts', () => {
     dashboardData({ streak: 12 }),
     '2026-11-10',
     'Alex Rivera',
-    { past, totals: { level: 4, milestones: [{ label: '12-day streak' }] } }
+    { past, totals: { level: 4, xpIntoLevel: 300, xpPerLevel: 500, milestones: [{ label: '12-day streak' }] } }
   );
   assert.equal(card.sevenDayAverage, 70);
   assert.equal(card.level, 4);
@@ -179,4 +179,8 @@ test('the card includes honest achievement and seven-day facts', () => {
   assert.match(card.achievement, /wins logged/);
   assert.match(card.achievement, /Level 4/);
   assert.match(card.achievement, /12-day streak/);
+  assert.equal(card.levelProgress, 60);
+  assert.equal(card.xpToNextLevel, 200);
+  assert.equal(card.invitation, 'Challenge a friend to build a Small Wins streak.');
+  assert.equal(card.cta, 'Join the challenge');
 });
