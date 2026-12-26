@@ -7,6 +7,7 @@ on:
 
 permissions:
   contents: read
+  issues: write
 
 jobs:
   health:
@@ -25,3 +26,31 @@ jobs:
           SMOKE_ATTEMPTS: '3'
           SMOKE_DELAY_MS: '5000'
         run: npm run smoke
+      - name: Open or update health incident
+        if: failure()
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const title = 'Live health check failed';
+            const existing = await github.rest.issues.listForRepo({
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              state: 'open',
+            });
+            const found = existing.data.find((issue) => issue.title === title);
+            const body = `The scheduled live health check failed for ${{ vars.APP_URL }} at ${new Date().toISOString()}.\n\nCheck /api/health/live and /api/health/ready.`;
+            if (!found) {
+              await github.rest.issues.create({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                title,
+                body,
+              });
+            } else {
+              await github.rest.issues.createComment({
+                owner: context.repo.owner,
+                repo: context.repo.repo,
+                issue_number: found.number,
+                body,
+              });
+            }

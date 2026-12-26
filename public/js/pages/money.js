@@ -6,18 +6,19 @@ const PageMoney = (() => {
 
   async function render(el) {
     const date = AppState.date;
-    const [{ expenses, budget }, summary, cashflow, savingsFunds] = await Promise.all([
+    const [{ expenses, budget }, summary, cashflow, savingsFunds, recurringIncome] = await Promise.all([
       Api.get(`/money?date=${date}`),
       Api.get(`/money/summary?date=${date}&range=${range}`),
       Api.get(`/money/cashflow?date=${date}`),
       Api.get('/savings'),
+      Api.get('/recurring-income').catch(() => ({ income: [] })),
     ]);
 
-    el.innerHTML = template(date, expenses, budget, summary, cashflow, savingsFunds);
+    el.innerHTML = template(date, expenses, budget, summary, cashflow, savingsFunds, recurringIncome.income || []);
     wire(el, date);
   }
 
-  function template(date, expenses, budget, summary, cashflow, savingsFunds) {
+  function template(date, expenses, budget, summary, cashflow, savingsFunds, recurringIncome = []) {
     const spent = Number(summary.expenses || 0);
     const income = Number(summary.income || 0);
     const net = Number(summary.net || 0);
@@ -246,6 +247,39 @@ const PageMoney = (() => {
           </form>
         </div>
 
+        <div class="panel panel-accent recurring-income-panel" style="--accent:var(--excellent)">
+          <div class="panel-title">
+            <h3>Recurring income</h3>
+            <span class="count">${recurringIncome.length} saved</span>
+          </div>
+          <p class="rating-sub" style="margin:0 0 10px">Plan expected income; it becomes spending cash only when you record it as an actual income transaction.</p>
+          ${recurringIncome.length ? recurringIncome.map((item) => `
+            <div class="list-item" data-recurring-income="${item.id}">
+              <div class="grow">
+                <div class="title">${escapeHtml(item.title)}</div>
+                <div class="meta">Day ${item.due_day} · ${escapeHtml(item.category)} · ${item.status}</div>
+              </div>
+              <strong>₱${formatMoney(item.amount)}</strong>
+              <button type="button" class="icon-x" data-delete-recurring-income="${item.id}" aria-label="Delete recurring income: ${escapeHtml(item.title)}">✕</button>
+            </div>`).join('') : '<p class="empty-state">No recurring income is planned yet.</p>'}
+          <button type="button" class="btn btn-primary btn-sm" id="open-recurring-income">Add recurring income</button>
+          <form class="add-form" id="recurring-income-form" hidden>
+            <section data-form-step>
+              <label for="recurring-income-title">Income source</label>
+              <input type="text" id="recurring-income-title" maxlength="140" required placeholder="Salary, freelance, allowance">
+            </section>
+            <section data-form-step>
+              <label for="recurring-income-amount">Expected amount</label>
+              <input type="number" id="recurring-income-amount" min="0.01" step="0.01" required>
+            </section>
+            <section data-form-step>
+              <label for="recurring-income-day">Which day is it usually received?</label>
+              <input type="number" id="recurring-income-day" min="1" max="31" step="1" required>
+              <button type="submit" class="btn btn-primary btn-sm">Save recurring income</button>
+            </section>
+          </form>
+        </div>
+
         <div class="panel panel-accent bills-panel" style="--accent:var(--money)">
           <div class="panel-title">
             <h3>Recurring monthly bills</h3>
@@ -470,6 +504,36 @@ const PageMoney = (() => {
     el.querySelectorAll('[data-range]').forEach((tab) => {
       tab.addEventListener('click', () => {
         range = tab.dataset.range;
+        render(el);
+      });
+    });
+
+    const recurringIncomeForm = el.querySelector('#recurring-income-form');
+    const openRecurringIncome = el.querySelector('#open-recurring-income');
+    let recurringIncomeDialog;
+    if (openRecurringIncome && recurringIncomeForm) {
+      openRecurringIncome.addEventListener('click', () => {
+        recurringIncomeDialog = UI.showForm(recurringIncomeForm, 'Add recurring income');
+      });
+      recurringIncomeForm.addEventListener('submit', async (event) => {
+        event.preventDefault();
+        const title = recurringIncomeForm.querySelector('#recurring-income-title').value.trim();
+        const amount = Number(recurringIncomeForm.querySelector('#recurring-income-amount').value);
+        const dueDay = Number(recurringIncomeForm.querySelector('#recurring-income-day').value);
+        try {
+          await Api.post('/recurring-income', { title, amount, due_day: dueDay, status: 'active' });
+          recurringIncomeDialog?.close();
+          UI.toast('Recurring income saved.', { kind: 'win' });
+          render(el);
+        } catch (error) {
+          UI.alert(error.message);
+        }
+      });
+    }
+    el.querySelectorAll('[data-delete-recurring-income]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        if (!await UI.confirm('Delete this recurring income? Past income transactions will remain.')) return;
+        await Api.del(`/recurring-income/${button.dataset.deleteRecurringIncome}`);
         render(el);
       });
     });

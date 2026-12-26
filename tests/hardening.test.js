@@ -217,6 +217,16 @@ test('task timeline and drag rescheduling are available', () => {
   assert.match(tasks, /task_date/);
 });
 
+test('recurring income has a visible Money-page form and API wiring', () => {
+  const money = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'money.js'), 'utf8');
+  const route = fs.readFileSync(path.join(__dirname, '..', 'routes', 'recurring-income.js'), 'utf8');
+  assert.match(money, /recurring-income-panel/);
+  assert.match(money, /open-recurring-income/);
+  assert.match(money, /Api\.post\('\/recurring-income'/);
+  assert.match(route, /router\.post/);
+  assert.match(route, /router\.delete/);
+});
+
 test('the app manifest supports installed standalone and fallback display modes', () => {
   const publicDir = path.join(__dirname, '..', 'public');
   const manifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'manifest.json'), 'utf8'));

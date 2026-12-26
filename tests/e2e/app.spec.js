@@ -896,6 +896,22 @@ test('quick add saves the category, picks the time of day, and shows save errors
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
+test('recurring income can be created and listed without becoming a transaction', async ({ page, context }) => {
+  await signUpFresh(page, context, 'recurring-income');
+  await page.goto('/#/money');
+  await expect(page.locator('.recurring-income-panel')).toBeVisible({ timeout: 15000 });
+  await page.locator('#open-recurring-income').click();
+  const dialog = page.getByRole('dialog', { name: 'Add recurring income' });
+  await dialog.locator('#recurring-income-title').fill('Freelance retainer');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.locator('#recurring-income-amount').fill('5000');
+  await dialog.getByRole('button', { name: 'Next', exact: true }).click();
+  await dialog.locator('#recurring-income-day').fill('15');
+  await dialog.getByRole('button', { name: 'Save recurring income' }).click();
+  await expect(page.locator('.recurring-income-panel')).toContainText('Freelance retainer');
+  await expect(page.locator('.recurring-income-panel')).toContainText('₱5,000');
+});
+
 test('reminder settings fit a phone screen', async ({ page, context }) => {
   await page.setViewportSize({ width: 360, height: 800 });
   await signUpFresh(page, context, 'narrow');

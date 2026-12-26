@@ -48,6 +48,16 @@ npx playwright install chromium && npm run test:e2e   # browser tests
 
 GitHub Actions runs the unit suite, dependency security audit, Playwright suite, migrations, and Docker build on every push and pull request. Dependabot proposes weekly npm and GitHub Actions updates.
 
+## Release and rollback checklist
+
+- Confirm `npm test`, `npm run test:e2e`, and `npm run audit:security` pass.
+- Confirm `/api/health/live` and `/api/health/ready` pass after deployment.
+- Confirm migration `018_smart_reflection_reminders` and later migrations on the database.
+- Test signup, login, task time entry, profile picture, offline queue, and push delivery.
+- Keep a verified hosted database backup before high-risk releases.
+- To roll back, redeploy the previous successful Railway deployment and restore the previous Git commit.
+- Do not restore a database dump unless the migration and application versions are compatible.
+
 Set repository variable `APP_URL` for the scheduled live-health workflow. It checks `/api/health/live` and `/api/health/ready` every 15 minutes.
 
 For live integration verification:
