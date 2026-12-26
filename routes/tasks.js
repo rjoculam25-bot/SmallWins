@@ -35,7 +35,16 @@ router.post('/', async (req, res) => {
   }
   const result = await pool.query(
     `INSERT INTO tasks (user_id, task_date, period, title, points, area, scheduled_time)
-     VALUES ($1, $2, $3, $4, COALESCE($5, 10), $6, $7::time)
+     SELECT $1, $2, $3, $4, COALESCE($5, 10), $6, $7::time
+     WHERE NOT EXISTS (
+       SELECT 1 FROM tasks
+        WHERE user_id = $1
+          AND task_date = $2::date
+          AND period = $3
+          AND title = $4
+          AND area = $6
+          AND scheduled_time IS NOT DISTINCT FROM $7::time
+     )
      RETURNING id, user_id, task_date, period, title, area, done, points,
                to_char(scheduled_time, 'HH24:MI') AS scheduled_time`,
     [req.userId, task_date, period, title, points, area, scheduled_time || null]

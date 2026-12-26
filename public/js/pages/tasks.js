@@ -335,6 +335,10 @@ const PageTasks = (() => {
       });
       form.addEventListener('submit', async (e) => {
         e.preventDefault();
+        if (form.dataset.submitting === '1') return;
+        form.dataset.submitting = '1';
+        const submitButton = form.querySelector('button[type="submit"]');
+        if (submitButton) submitButton.disabled = true;
         const titleInput = form.querySelector('input[type="text"]');
         const ptsInput = form.querySelector('.task-points');
         const title = titleInput.value.trim();
@@ -343,14 +347,21 @@ const PageTasks = (() => {
         const area = form.querySelector('select[aria-label="Task area"]').value;
         const scheduledTime = form.querySelector('.task-scheduled-time').value || null;
         const body = { period: form.dataset.add, title, points: Number(ptsInput.value) || 10, area, scheduled_time: scheduledTime };
-        if (repeat) {
-          await Api.post('/recurring', { ...body, weekdays: REPEATS[repeat], start_date: date });
-          UI.toast(`Repeats ${repeatLabel(REPEATS[repeat]).toLowerCase()}`, { kind: 'win' });
-        } else {
-          await Api.post('/tasks', { ...body, task_date: date });
+        try {
+          if (repeat) {
+            await Api.post('/recurring', { ...body, weekdays: REPEATS[repeat], start_date: date });
+            UI.toast(`Repeats ${repeatLabel(REPEATS[repeat]).toLowerCase()}`, { kind: 'win' });
+          } else {
+            await Api.post('/tasks', { ...body, task_date: date });
+          }
+          formDialog?.close();
+          render(root);
+        } catch (error) {
+          UI.alert(error.message);
+        } finally {
+          delete form.dataset.submitting;
+          if (submitButton) submitButton.disabled = false;
         }
-        formDialog?.close();
-        render(root);
       });
     });
   }
