@@ -7,6 +7,7 @@ const { requireAuth } = require('../middleware/auth');
 const mailer = require('../utils/mailer');
 const logger = require('../utils/logger');
 const { requiredInviteCode, inviteCodeMatches } = require('../utils/invite');
+const { recordAccountAudit } = require('../utils/audit');
 
 const router = express.Router();
 const RESET_RESPONSE = {
@@ -75,6 +76,7 @@ router.post('/signup', async (req, res) => {
       return res.status(409).json({ error: 'An account with that email already exists.' });
     }
     const user = result.rows[0];
+    await recordAccountAudit({ ...req, userId: user.id }, 'account_signup');
     res.json({
       token: makeToken(user),
       user: { id: user.id, name: user.name, username: user.username, email: user.email, avatar: user.avatar_data },
@@ -102,6 +104,7 @@ router.post('/login', async (req, res) => {
     const ok = await bcrypt.compare(password, user.password_hash);
     if (!ok) return res.status(401).json({ error: 'Incorrect email or password.' });
 
+    await recordAccountAudit({ ...req, userId: user.id }, 'account_login');
     res.json({ token: makeToken(user), user: {
       id: user.id, name: user.name, username: user.username, email: user.email, avatar: user.avatar_data,
     } });
@@ -178,6 +181,7 @@ router.post('/password/reset', async (req, res) => {
   if (!updated.rowCount) {
     return res.status(400).json({ error: 'This password reset link is invalid or has expired.' });
   }
+  await recordAccountAudit({ ...req, userId: updated.rows[0].id }, 'password_reset');
   res.json({ ok: true });
 });
 
@@ -192,6 +196,17 @@ router.get('/me', requireAuth, async (req, res) => {
   const result = await pool.query('SELECT id, name, username, email, avatar_data AS avatar FROM users WHERE id = $1', [req.userId]);
   if (!result.rows.length) return res.status(404).json({ error: 'Account not found.' });
   res.json(result.rows[0]);
+});
+
+router.get('/audit-log', requireAuth, async (req, res) => {
+  const result = await pool.query(
+    `SELECT action,metadata,created_at
+       FROM account_audit
+      WHERE user_id=$1
+      ORDER BY created_at DESC LIMIT 50`,
+    [req.userId]
+  );
+  res.json({ events: result.rows });
 });
 
 // PATCH /api/auth/me -> update name, username, and/or email.
@@ -278,6 +293,7 @@ router.post('/change-password', requireAuth, async (req, res) => {
      WHERE id = $2 RETURNING id, name, username, email, token_version, avatar_data`,
     [hash, req.userId]
   );
+  await recordAccountAudit(req, 'password_changed');
   res.json({ ok: true, token: makeToken(updated.rows[0]), user: {
     id: updated.rows[0].id,
     name: updated.rows[0].name,
@@ -301,6 +317,7 @@ router.post('/delete-account', requireAuth, async (req, res) => {
 
   const deleted = await pool.query('DELETE FROM users WHERE id = $1 RETURNING id', [req.userId]);
   if (!deleted.rowCount) return res.status(404).json({ error: 'Account not found.' });
+  await recordAccountAudit({ ...req, userId: deleted.rows[0].id }, 'account_deleted');
   res.status(204).end();
 });
 

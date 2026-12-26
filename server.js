@@ -63,6 +63,9 @@ function createApp({ database = require('./db').pool } = {}) {
   app.use('/api/offline-copy', require('./routes/offline-copy'));
   app.use('/api/export', require('./routes/export'));
   app.use('/api/sample-data', require('./routes/sample-data'));
+  app.use('/api/recurring-income', require('./routes/recurring-income'));
+  app.use('/api/accountability', require('./routes/accountability'));
+  app.use('/api/calendar', require('./routes/calendar-subscriptions'));
 
   app.get('/api/health/live', (req, res) => res.json({ ok: true }));
   const readiness = async (req, res) => {

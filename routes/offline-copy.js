@@ -9,7 +9,7 @@ router.get('/', async (req, res) => {
   const userId = req.userId;
   const q = (sql) => pool.query(sql, [userId]).then((result) => result.rows);
   const [
-    account, tasks, expenses, budgets, monthlyAllowances, recurringBills, billOccurrences,
+    account, tasks, expenses, budgets, monthlyAllowances, recurringBills, recurringIncome, billOccurrences,
     savingsFunds, savingsEntries, recovery, workouts, diet, schedule, goals, reflections,
     weeklyPlans, focusCheckins, scoringPreferences, templates, milestones, recurringTasks,
   ] = await Promise.all([
@@ -30,6 +30,8 @@ router.get('/', async (req, res) => {
     q(`SELECT id, export_key::text AS export_key, to_char(start_month, 'YYYY-MM-DD') AS start_month,
               title, category, scope, amount, due_day, status
          FROM recurring_bills WHERE user_id = $1 ORDER BY id`),
+    q(`SELECT id,title,category,amount,due_day,status,to_char(start_month,'YYYY-MM-DD') AS start_month
+         FROM recurring_income WHERE user_id=$1 ORDER BY due_day,title`),
     q(`SELECT o.id, o.bill_id, b.export_key::text AS bill_key,
               to_char(o.bill_month, 'YYYY-MM-DD') AS bill_month,
               to_char(o.due_date, 'YYYY-MM-DD') AS due_date, o.title, o.category, o.scope, o.amount,
@@ -79,6 +81,7 @@ router.get('/', async (req, res) => {
     budgets,
     monthly_allowances: monthlyAllowances,
     recurring_bills: recurringBills,
+    recurring_income: recurringIncome,
     bill_occurrences: billOccurrences,
     savings_funds: savingsFunds,
     savings_fund_entries: savingsEntries,

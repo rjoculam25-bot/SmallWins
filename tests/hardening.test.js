@@ -175,6 +175,19 @@ test('the app manifest supports installed standalone and fallback display modes'
   assert.deepEqual(webManifest.display_override, manifest.display_override);
 });
 
+test('product expansion adds recurring income, accountability, calendar, and audit foundations', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '..', 'migrations', '017_product_expansion.sql'), 'utf8');
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS recurring_income/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS accountability_groups/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS calendar_subscriptions/);
+  assert.match(migration, /CREATE TABLE IF NOT EXISTS account_audit/);
+
+  const server = fs.readFileSync(path.join(__dirname, '..', 'server.js'), 'utf8');
+  assert.match(server, /recurring-income/);
+  assert.match(server, /accountability/);
+  assert.match(server, /calendar-subscriptions/);
+});
+
 test('the app exposes a consistent installable PWA manifest', () => {
   const publicDir = path.join(__dirname, '..', 'public');
   const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');

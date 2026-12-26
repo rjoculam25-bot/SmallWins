@@ -69,6 +69,42 @@ const PageSettings = (() => {
           : 'This device has not yet connected to your hosted account.'}</p>
       </div>
 
+      <div class="panel" data-settings="connectivity">
+        <div class="section-label">Calendar subscription</div>
+        <p class="rating-sub">Subscribe to your upcoming 90 days of agenda items in Apple Calendar, Google Calendar, or Outlook.</p>
+        <div class="row">
+          <button type="button" class="btn btn-primary" id="create-calendar-subscription">Create subscription</button>
+          <button type="button" class="btn btn-ghost" id="revoke-calendar-subscription">Revoke</button>
+        </div>
+        <input class="share-link-input" id="calendar-subscription-url" readonly aria-label="Calendar subscription URL" placeholder="No subscription created">
+      </div>
+
+      <div class="panel" data-settings="accountability">
+        <div class="section-label">Private accountability group</div>
+        <p class="rating-sub">Share only score, streak, wins count, and rating. Task names and money details stay private.</p>
+        <div class="row">
+          <input type="text" id="accountability-group-name" maxlength="60" placeholder="Group name">
+          <button type="button" class="btn btn-primary" id="create-accountability-group">Create group</button>
+        </div>
+        <div class="row">
+          <input type="text" id="accountability-join-code" maxlength="32" placeholder="Invite code">
+          <button type="button" class="btn" id="join-accountability-group">Join</button>
+        </div>
+        <p class="form-success" id="accountability-status" aria-live="polite"></p>
+      </div>
+
+      <div class="panel" data-settings="recurring-income">
+        <div class="section-label">Recurring income</div>
+        <p class="rating-sub">Plan salary or side-income forecasts without reporting them until they are actually recorded.</p>
+        <div class="row">
+          <input type="text" id="recurring-income-title" maxlength="140" placeholder="Income title">
+          <input type="number" id="recurring-income-amount" min="0.01" step="0.01" placeholder="Amount">
+          <input type="number" id="recurring-income-day" min="1" max="31" placeholder="Day">
+          <button type="button" class="btn btn-primary" id="add-recurring-income">Add</button>
+        </div>
+        <p class="form-success" id="recurring-income-status" aria-live="polite"></p>
+      </div>
+
       <div class="panel" data-settings="badges">
         <div class="streak-row">
           <div class="streak-flame status-icon" style="color:var(--great)">
@@ -324,6 +360,66 @@ const PageSettings = (() => {
   }
 
   function wire(el, settings) {
+    const calendarUrl = el.querySelector('#calendar-subscription-url');
+    const loadCalendarSubscription = async () => {
+      try {
+        const result = await Api.get('/calendar/subscription');
+        if (calendarUrl) calendarUrl.value = result.subscription ? result.subscription.feedUrl : '';
+      } catch {}
+    };
+    loadCalendarSubscription();
+    el.querySelector('#create-calendar-subscription')?.addEventListener('click', async (event) => {
+      event.currentTarget.disabled = true;
+      try {
+        const result = await Api.post('/calendar/subscription', {});
+        calendarUrl.value = result.feedUrl;
+        UI.toast('Calendar subscription created.', { kind: 'win' });
+      } catch (error) {
+        UI.alert(error.message);
+      } finally { event.currentTarget.disabled = false; }
+    });
+    el.querySelector('#revoke-calendar-subscription')?.addEventListener('click', async (event) => {
+      event.currentTarget.disabled = true;
+      try {
+        await Api.del('/calendar/subscription');
+        calendarUrl.value = '';
+        UI.toast('Calendar subscription revoked.');
+      } catch (error) {
+        UI.alert(error.message);
+      } finally { event.currentTarget.disabled = false; }
+    });
+
+    el.querySelector('#create-accountability-group')?.addEventListener('click', async () => {
+      const name = el.querySelector('#accountability-group-name').value.trim();
+      const status = el.querySelector('#accountability-status');
+      try {
+        const group = await Api.post('/accountability', { name });
+        status.textContent = `Group created. Invite code: ${group.invite_code}`;
+      } catch (error) { UI.alert(error.message); }
+    });
+    el.querySelector('#join-accountability-group')?.addEventListener('click', async () => {
+      const code = el.querySelector('#accountability-join-code').value.trim();
+      const status = el.querySelector('#accountability-status');
+      try {
+        const group = await Api.post('/accountability/join', { invite_code: code });
+        status.textContent = `Joined ${group.name}.`;
+      } catch (error) { UI.alert(error.message); }
+    });
+
+    el.querySelector('#add-recurring-income')?.addEventListener('click', async () => {
+      const title = el.querySelector('#recurring-income-title').value.trim();
+      const amount = el.querySelector('#recurring-income-amount').value;
+      const dueDay = el.querySelector('#recurring-income-day').value;
+      const status = el.querySelector('#recurring-income-status');
+      try {
+        await Api.post('/recurring-income', { title, amount, due_day: Number(dueDay), status: 'active' });
+        el.querySelector('#recurring-income-title').value = '';
+        el.querySelector('#recurring-income-amount').value = '';
+        el.querySelector('#recurring-income-day').value = '';
+        status.textContent = 'Recurring income added.';
+      } catch (error) { UI.alert(error.message); }
+    });
+
     const offlineStatus = el.querySelector('#offline-copy-status');
     const prepareOfflineButton = el.querySelector('#prepare-offline-copy');
     if (prepareOfflineButton) {

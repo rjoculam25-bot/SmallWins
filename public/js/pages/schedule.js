@@ -117,6 +117,37 @@ const PageSchedule = (() => {
       render(el);
     });
 
+    el.querySelectorAll('[data-agenda-id]').forEach((row) => {
+      row.addEventListener('dragstart', (event) => {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/selfup-agenda-id', row.dataset.agendaId);
+        row.classList.add('is-dragging');
+      });
+      row.addEventListener('dragend', () => row.classList.remove('is-dragging'));
+    });
+    el.querySelectorAll('.wk-day[data-date]').forEach((day) => {
+      day.addEventListener('dragover', (event) => {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        day.classList.add('is-drag-target');
+      });
+      day.addEventListener('dragleave', () => day.classList.remove('is-drag-target'));
+      day.addEventListener('drop', async (event) => {
+        event.preventDefault();
+        day.classList.remove('is-drag-target');
+        const id = event.dataTransfer.getData('text/selfup-agenda-id');
+        if (!id) return;
+        try {
+          await Api.patch(`/schedule/${encodeURIComponent(id)}`, { item_date: day.dataset.date });
+          UI.toast(`Agenda item moved to ${DateUtil.label(day.dataset.date)}.`, { kind: 'win' });
+          AppState.date = day.dataset.date;
+          render(el);
+        } catch (error) {
+          UI.alert(error.message);
+        }
+      });
+    });
+
     const saveRoutine = el.querySelector('#save-schedule-routine');
     if (saveRoutine) saveRoutine.addEventListener('click', async () => {
       const name = await UI.prompt('Name this agenda template:', 'My day', ['Workday', 'School day', 'Weekend']);
@@ -478,7 +509,7 @@ const PageSchedule = (() => {
     const statusColor = { done: 'var(--excellent)', overtime: 'var(--fair)', skipped: 'var(--text-muted)', pending: 'var(--text-muted)' }[it.status];
     const availability = it.start_time ? (it.status === 'done' || it.status === 'overtime' ? 'Booked' : 'Busy block') : 'Open slot';
     return `
-      <div class="list-item agenda-item">
+      <div class="list-item agenda-item" draggable="true" data-agenda-id="${it.id}" data-agenda-date="${it.item_date}">
         <button type="button" class="grow agenda-edit-button" data-edit="${it.id}" data-title="${escapeHtml(it.title)}" data-location="${escapeHtml(it.location || '')}" aria-label="Edit ${escapeHtml(it.title)}">
           <div class="title">${escapeHtml(it.title)}</div>
           <div class="meta">
