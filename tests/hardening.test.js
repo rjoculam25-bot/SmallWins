@@ -148,7 +148,7 @@ test('the opening splash dissolves into the app and respects reduced motion', ()
   assert.match(html, /src="\/js\/splash\.js"/);
   assert.match(css, /launch-focus-out/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
-  assert.match(splash, /sessionStorage/);
+  assert.doesNotMatch(splash, /sessionStorage|SESSION_KEY/);
   assert.match(splash, /launch-revealing/);
 });
 

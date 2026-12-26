@@ -1,6 +1,5 @@
-// One polished opening focus per browser-session, with a reduced-motion fallback.
+// A polished opening focus on every page refresh/navigation, with a reduced-motion fallback.
 const LaunchSplash = (() => {
-  const SESSION_KEY = 'smallwins-launch-seen';
   const splash = document.querySelector('.launch-splash');
   const app = document.getElementById('app');
 
@@ -19,14 +18,6 @@ const LaunchSplash = (() => {
 
   function init() {
     if (!splash || !app) return;
-    let seen = false;
-    try { seen = sessionStorage.getItem(SESSION_KEY) === '1'; } catch {}
-    if (seen) {
-      finish();
-      return;
-    }
-    try { sessionStorage.setItem(SESSION_KEY, '1'); } catch {}
-
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     const delay = reduced ? 180 : 3000;
     setTimeout(finish, delay);
