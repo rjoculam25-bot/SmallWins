@@ -144,12 +144,19 @@ test('the opening splash dissolves into the app and respects reduced motion', ()
   const splash = fs.readFileSync(path.join(publicDir, 'js', 'splash.js'), 'utf8');
 
   assert.match(html, /class="launch-splash"/);
-  assert.match(html, /SMALL WINS/);
+  assert.match(html, /Small Wins/);
+  assert.match(html, /Developed by Your Trusted Guy/);
   assert.match(html, /src="\/js\/splash\.js"/);
   assert.match(css, /launch-focus-out/);
   assert.match(css, /prefers-reduced-motion:\s*reduce/);
   assert.doesNotMatch(splash, /sessionStorage|SESSION_KEY/);
   assert.match(splash, /launch-revealing/);
+});
+
+test('the install banner uses theme-aware text and surface colors', () => {
+  const css = fs.readFileSync(path.join(__dirname, '..', 'public', 'css', 'style.css'), 'utf8');
+  assert.match(css, /\.install-banner\s*\{[^}]*background:\s*var\(--surface\)[^}]*color:\s*var\(--text\)/s);
+  assert.match(css, /\.install-banner \.install-text\s*\{[^}]*color:\s*var\(--text\)/s);
 });
 
 test('the app exposes a consistent installable PWA manifest', () => {

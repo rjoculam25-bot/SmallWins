@@ -92,8 +92,24 @@ body {
   font-family: var(--font-head);
   font-size: clamp(28px, 7vw, 52px);
   font-weight: 800;
-  letter-spacing: .11em;
+  letter-spacing: -.035em;
   line-height: 1;
+}
+.launch-splash-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+.launch-splash-credit {
+  color: var(--text-muted);
+  font-size: clamp(12px, 2.5vw, 16px);
+  font-weight: 600;
+  letter-spacing: .01em;
+}
+@media (max-width: 480px) {
+  .launch-splash-inner { gap: 12px; }
+  .launch-splash-mark { width: 58px; height: 58px; border-radius: 18px; }
 }
 #app.launch-revealing {
   animation: launch-app-in 760ms cubic-bezier(.2, .75, .25, 1) both;
@@ -1328,9 +1344,10 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
   bottom: calc(76px + env(safe-area-inset-bottom, 0px));
   display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between;
   padding: 12px 14px; border-radius: 14px;
-  background: var(--card, #1b1e29); color: var(--text, #fff);
-  border: 1px solid rgba(255, 255, 255, 0.12); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
 }
+.install-banner .install-text { color: var(--text); font-size: 14px; font-weight: 650; line-height: 1.35; }
 .install-banner .install-actions { display: flex; gap: 8px; }
 
 /* Items saved offline that have not synced yet */

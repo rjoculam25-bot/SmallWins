@@ -3,12 +3,13 @@ const { test, expect } = require('@playwright/test');
 test('opening splash dissolves smoothly into the app', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('.launch-splash')).toBeVisible();
-  await expect(page.locator('.launch-splash-name')).toHaveText('SMALL WINS');
+  await expect(page.locator('.launch-splash-name')).toHaveText('Small Wins');
+  await expect(page.locator('.launch-splash-credit')).toHaveText('Developed by Your Trusted Guy');
   await expect(page.locator('.launch-splash')).toBeHidden({ timeout: 5000 });
   await expect(page.locator('#app')).toBeVisible();
   await page.reload();
   await expect(page.locator('.launch-splash')).toBeVisible();
-  await expect(page.locator('.launch-splash-name')).toHaveText('SMALL WINS');
+  await expect(page.locator('.launch-splash-name')).toHaveText('Small Wins');
 });
 
 test('PWA manifest and installation metadata are complete', async ({ page }) => {

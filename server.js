@@ -84,6 +84,21 @@ function createApp({ database = require('./db').pool } = {}) {
   app.get('/api/health/ready', readiness);
   app.get('/api/health', readiness);
 
+  // Entry documents and the worker must never be held by an old browser cache.
+  // This makes the opening splash and app updates appear immediately after deployment.
+  app.get(['/','/index.html','/sw.js','/manifest.json','/manifest.webmanifest'], (req, res) => {
+    res.set({
+      'Cache-Control': 'no-store, no-cache, must-revalidate, proxy-revalidate',
+      'Pragma': 'no-cache',
+      'Expires': '0',
+    });
+    const fileName = req.path === '/sw.js' ? 'sw.js'
+      : req.path === '/manifest.webmanifest' ? 'manifest.webmanifest'
+      : req.path === '/manifest.json' ? 'manifest.json'
+      : 'index.html';
+    res.sendFile(path.join(__dirname, 'public', fileName));
+  });
+
   app.get('/vendor/chart.umd.js', (req, res, next) => {
     res.sendFile(path.join(__dirname, 'node_modules', 'chart.js', 'dist', 'chart.umd.js'), (err) => {
       if (err) next(err);
@@ -92,6 +107,7 @@ function createApp({ database = require('./db').pool } = {}) {
   app.use(express.static(path.join(__dirname, 'public')));
   app.get('*', (req, res) => {
     if (req.path.startsWith('/api/')) return res.status(404).json({ error: 'Not found.' });
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
     res.sendFile(path.join(__dirname, 'public', 'index.html'));
   });
   app.use(errorHandler);
