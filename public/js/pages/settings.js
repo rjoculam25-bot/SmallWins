@@ -212,6 +212,37 @@ const PageSettings = (() => {
             <input type="time" id="agenda-advance-time" value="${s.agenda_advance_time || '18:00'}" aria-label="Advance agenda reminder time">
           </div>
 
+          <div class="section-label">Smart plan check-ins</div>
+          <p class="meta">Gentle reminders about upcoming plans, a one-hour heads-up, how completed moments felt, and optional empty-day nudges.</p>
+          <div class="reminder-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="schedule-two-day-enabled" ${s.schedule_two_day_enabled !== false ? 'checked' : ''}>
+              <span class="reminder-switch">Two days before</span>
+            </label>
+            <input type="time" id="schedule-two-day-time" value="${s.schedule_two_day_time || '18:00'}" aria-label="Two-day agenda reminder time">
+          </div>
+          <div class="reminder-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="schedule-one-hour-enabled" ${s.schedule_one_hour_enabled !== false ? 'checked' : ''}>
+              <span class="reminder-switch">One hour before</span>
+            </label>
+            <input type="time" id="schedule-one-hour-time" value="${s.schedule_one_hour_time || '07:00'}" aria-label="One-hour agenda reminder time">
+          </div>
+          <div class="reminder-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="schedule-reflection-enabled" ${s.schedule_reflection_enabled !== false ? 'checked' : ''}>
+              <span class="reminder-switch">Ask how it felt after</span>
+            </label>
+            <input type="time" id="schedule-reflection-time" value="${s.schedule_reflection_time || '21:00'}" aria-label="Post-plan reflection reminder time">
+          </div>
+          <div class="reminder-row">
+            <label class="toggle-row">
+              <input type="checkbox" id="empty-day-enabled" ${s.empty_day_enabled !== false ? 'checked' : ''}>
+              <span class="reminder-switch">Gentle empty-day reminder</span>
+            </label>
+            <input type="time" id="empty-day-time" value="${s.empty_day_time || '17:30'}" aria-label="Empty-day reminder time">
+          </div>
+
           <div class="section-label">Money alerts (optional)</div>
           <p class="meta">These alerts use your timezone and require a device with notifications enabled. Low-balance alerts also require a monthly allowance; they send at most once per month.</p>
           <div class="reminder-row">
@@ -523,6 +554,14 @@ const PageSettings = (() => {
           agenda_advance_enabled: el.querySelector('#agenda-advance-enabled').checked,
           agenda_advance_days_before: Number(el.querySelector('#agenda-advance-days-before').value),
           agenda_advance_time: el.querySelector('#agenda-advance-time').value,
+          schedule_two_day_enabled: el.querySelector('#schedule-two-day-enabled').checked,
+          schedule_two_day_time: el.querySelector('#schedule-two-day-time').value,
+          schedule_one_hour_enabled: el.querySelector('#schedule-one-hour-enabled').checked,
+          schedule_one_hour_time: el.querySelector('#schedule-one-hour-time').value,
+          schedule_reflection_enabled: el.querySelector('#schedule-reflection-enabled').checked,
+          schedule_reflection_time: el.querySelector('#schedule-reflection-time').value,
+          empty_day_enabled: el.querySelector('#empty-day-enabled').checked,
+          empty_day_time: el.querySelector('#empty-day-time').value,
           bill_due_enabled: el.querySelector('#bill-due-enabled').checked,
           bill_due_days_before: Number(el.querySelector('#bill-due-days-before').value),
           bill_due_time: el.querySelector('#bill-due-time').value,

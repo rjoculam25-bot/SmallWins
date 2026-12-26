@@ -63,4 +63,41 @@ function pushMessage(kind, ctx) {
   return { title: 'Small Wins', body: 'Open Small Wins for your daily check-in.' };
 }
 
-module.exports = { dashboardMessage, pushMessage };
+function scheduleReminderMessage({ phase, title, dateLabel, inMinutes }) {
+  if (phase === 'two_days') {
+    return {
+      title: 'Your plan is coming up',
+      body: `${title} is planned for ${dateLabel}. Take a moment to prepare, or adjust it if life changed.`,
+    };
+  }
+  if (phase === 'one_hour') {
+    return {
+      title: 'One hour to go',
+      body: `${title} is in about an hour. You can finish setup, move it, or keep it as a gentle reminder.`,
+    };
+  }
+  if (phase === 'starting') {
+    return {
+      title: 'Your planned moment is starting',
+      body: `${title} is starting now. How would you like to begin?`,
+    };
+  }
+  if (phase === 'finished') {
+    return {
+      title: 'How did it feel?',
+      body: `${title} has passed. Did you enjoy it, learn something, or want to plan another small moment?`,
+    };
+  }
+  if (phase === 'empty') {
+    return {
+      title: 'A little room for a small win',
+      body: 'No plan is set for this day yet. Continue something you started, or add one small task that feels possible.',
+    };
+  }
+  return {
+    title: 'Small Wins',
+    body: inMinutes ? `Your next plan is in ${inMinutes} minutes.` : 'Open Small Wins for a gentle next step.',
+  };
+}
+
+module.exports = { dashboardMessage, pushMessage, scheduleReminderMessage };

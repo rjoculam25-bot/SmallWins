@@ -175,6 +175,22 @@ test('the app manifest supports installed standalone and fallback display modes'
   assert.deepEqual(webManifest.display_override, manifest.display_override);
 });
 
+test('smart plan reminders include before, after, and empty-day nudges', () => {
+  const scheduler = fs.readFileSync(path.join(__dirname, '..', 'utils', 'scheduler.js'), 'utf8');
+  const motivation = fs.readFileSync(path.join(__dirname, '..', 'utils', 'motivation.js'), 'utf8');
+  assert.match(scheduler, /schedule_two_day/);
+  assert.match(scheduler, /schedule_one_hour/);
+  assert.match(scheduler, /schedule_reflection/);
+  assert.match(scheduler, /empty_day/);
+  assert.match(motivation, /How did it feel/);
+  assert.match(motivation, /A little room for a small win/);
+
+  const dashboard = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'dashboard.js'), 'utf8');
+  assert.match(dashboard, /reflectionPrompt/);
+  assert.match(dashboard, /Enjoyed it/);
+  assert.match(dashboard, /Plan another/);
+});
+
 test('product expansion adds recurring income, accountability, calendar, and audit foundations', () => {
   const migration = fs.readFileSync(path.join(__dirname, '..', 'migrations', '017_product_expansion.sql'), 'utf8');
   assert.match(migration, /CREATE TABLE IF NOT EXISTS recurring_income/);

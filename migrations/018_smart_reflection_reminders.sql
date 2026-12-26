@@ -1,0 +1,9 @@
+ALTER TABLE notification_settings
+  ADD COLUMN IF NOT EXISTS schedule_two_day_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS schedule_two_day_time TEXT NOT NULL DEFAULT '18:00',
+  ADD COLUMN IF NOT EXISTS schedule_one_hour_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS schedule_one_hour_time TEXT NOT NULL DEFAULT '07:00',
+  ADD COLUMN IF NOT EXISTS schedule_reflection_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS schedule_reflection_time TEXT NOT NULL DEFAULT '21:00',
+  ADD COLUMN IF NOT EXISTS empty_day_enabled BOOLEAN NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS empty_day_time TEXT NOT NULL DEFAULT '17:30';

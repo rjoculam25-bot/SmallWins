@@ -16,14 +16,16 @@ const PageDashboard = (() => {
     }
     const date = AppState.date || DateUtil.today();
     const version = ++renderVersion;
-    const [data, strip, profile, upcomingEvents, totals] = await Promise.all([
+    const [data, strip, profile, upcomingEvents, totals, reflection] = await Promise.all([
       Api.get(`/dashboard?date=${date}`),
       Api.get(`/dashboard/strip?date=${date}`).catch(() => null),
       Api.get('/auth/me').catch(() => Api.getUser() || {}),
       Api.get(`/schedule/upcoming?from=${DateUtil.today()}`),
       Api.get('/dashboard/totals').catch(() => null),
+      Api.get(`/reflections?date=${date}`).catch(() => null),
     ]);
     if (version !== renderVersion) return;
+    data.reflection = reflection;
     data.shareExtras = {
       past: (strip && Array.isArray(strip.past)) ? strip.past : [],
       link: buildShareLink(profile && profile.username),
@@ -66,6 +68,38 @@ const PageDashboard = (() => {
     });
   }
 
+  function reflectionPrompt(data, date) {
+    if (data.reflection || date > DateUtil.today()) return '';
+    const completed = (data.schedule || []).filter((item) => ['done', 'overtime'].includes(item.status));
+    if (!completed.length) {
+      if (date !== DateUtil.today()) return '';
+      const hasPlan = (data.tasks || []).length || (data.workouts || []).length || (data.diet || []).length || (data.schedule || []).length;
+      return hasPlan ? '' : `
+        <section class="panel reflection-prompt" aria-label="A gentle next step">
+          <span class="eyebrow">A LITTLE ROOM</span>
+          <h3>No plan yet for today</h3>
+          <p class="meta">Continue something you started, or add one small task that feels possible.</p>
+          <div class="row">
+            <a class="btn btn-primary btn-sm" href="#/tasks">Add a small task</a>
+            <a class="btn btn-ghost btn-sm" href="#/schedule">Plan one moment</a>
+          </div>
+        </section>`;
+    }
+    const title = completed[0].title;
+    return `
+      <section class="panel reflection-prompt" aria-label="How did it feel">
+        <span class="eyebrow">A MOMENT TO NOTICE</span>
+        <h3>How did <strong>${escapeHtml(title)}</strong> feel?</h3>
+        <p class="meta">Choose one answer if you want; the record stays private.</p>
+        <div class="row" data-reflection-choices="${escapeHtml(date)}">
+          <button type="button" class="btn btn-sm" data-mood="great">Enjoyed it</button>
+          <button type="button" class="btn btn-sm" data-mood="steady">Was okay</button>
+          <button type="button" class="btn btn-sm" data-mood="gentle">Not for me</button>
+          <button type="button" class="btn btn-ghost btn-sm" data-reflection-plan>Plan another</button>
+        </div>
+      </section>`;
+  }
+
   function template(data, date, strip, profile) {
     const s = data.summary;
     const pct = s.percentage;
@@ -85,6 +119,7 @@ const PageDashboard = (() => {
     const onboarding = onboardingHtml(data, date);
     return `
       ${onboarding}
+      ${reflectionPrompt(data, date)}
       ${focusCard(data, date)}
       ${homeNextStepHtml(data, date, onboarding)}
 
@@ -372,6 +407,22 @@ const PageDashboard = (() => {
   }
 
   function wire(el, root, data, date, shareName) {
+    el.querySelectorAll('[data-mood]').forEach((button) => {
+      button.addEventListener('click', async () => {
+        const host = button.closest('[data-reflection-choices]');
+        const mood = button.dataset.mood;
+        try {
+          await Api.post('/reflections', { entry_date: host.dataset.reflectionChoices, mood, wins: button.textContent.trim(), note: '' });
+          UI.toast(mood === 'great' ? 'Good to notice what felt enjoyable.' : 'Saved gently. Adjusting is allowed.', { kind: 'win' });
+          host.closest('.reflection-prompt')?.remove();
+        } catch (error) {
+          UI.alert(error.message);
+        }
+      });
+    });
+    el.querySelector('[data-reflection-plan]')?.addEventListener('click', () => {
+      Cards.goAndPress('/tasks', '[data-open-task]');
+    });
     const userId = (Api.getUser() || {}).id;
     const onboardingKey = `selfup_onboarded_${userId}`;
     el.querySelectorAll('[data-upcoming-date]').forEach((eventLink) => {

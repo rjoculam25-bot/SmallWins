@@ -1349,6 +1349,9 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 }
 .install-banner .install-text { color: var(--text); font-size: 14px; font-weight: 650; line-height: 1.35; }
 .install-banner .install-actions { display: flex; gap: 8px; }
+.reflection-prompt { border-left: 3px solid var(--tasks); }
+.reflection-prompt h3 { margin: 6px 0 4px; }
+.reflection-prompt .row { margin-top: 12px; flex-wrap: wrap; }
 .agenda-item.is-dragging { opacity: .55; cursor: grabbing; }
 .wk-day.is-drag-target { outline: 3px solid var(--tasks); outline-offset: -3px; background: color-mix(in srgb, var(--tasks) 12%, var(--surface)); }
 

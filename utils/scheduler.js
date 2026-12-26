@@ -3,7 +3,7 @@ const { pool } = require('../db');
 const push = require('./push');
 const { getDay } = require('./summaries');
 const { computeStreak } = require('./streaks');
-const { pushMessage } = require('./motivation');
+const { pushMessage, scheduleReminderMessage } = require('./motivation');
 const logger = require('./logger');
 const { addDays } = require('./date');
 
@@ -13,6 +13,10 @@ const REMINDERS = [
   { type: 'streak', enabled: 'streak_enabled', time: 'streak_time' },
   { type: 'agenda', enabled: 'agenda_enabled', time: 'agenda_time' },
   { type: 'agenda_advance', enabled: 'agenda_advance_enabled', time: 'agenda_advance_time' },
+  { type: 'schedule_two_day', enabled: 'schedule_two_day_enabled', time: 'schedule_two_day_time' },
+  { type: 'schedule_one_hour', enabled: 'schedule_one_hour_enabled', time: 'schedule_one_hour_time' },
+  { type: 'schedule_reflection', enabled: 'schedule_reflection_enabled', time: 'schedule_reflection_time' },
+  { type: 'empty_day', enabled: 'empty_day_enabled', time: 'empty_day_time' },
 ];
 const LOCK_ID = 741206;
 
@@ -171,6 +175,55 @@ async function sendReminder(database, pushClient, setting, reminder, localDate, 
   if (!deliveryId) return;
 
   try {
+    if (reminder.type === 'schedule_two_day') {
+      const events = await helpers.getAgendaForUser(setting.user_id, addDays(localDate, 2), null);
+      if (!events.length) { await setDeliveryStatus(database, deliveryId, 'skipped'); return; }
+      const event = events[0];
+      const payload = scheduleReminderMessage({ phase: 'two_days', title: event.title, dateLabel: addDays(localDate, 2) });
+      const result = await pushClient.sendToUser(setting.user_id, { ...payload, url: '/#/schedule' });
+      await setDeliveryStatus(database, deliveryId, result.sent > 0 ? 'sent' : 'skipped');
+      return;
+    }
+    if (reminder.type === 'schedule_one_hour') {
+      const events = await helpers.getAgendaForUser(setting.user_id, localDate, localTime);
+      const upcoming = events.find((event) => {
+        if (!event.start_time) return false;
+        const [h, m] = String(event.start_time).slice(0, 5).split(':').map(Number);
+        const [ch, cm] = localTime.split(':').map(Number);
+        const diff = (h * 60 + m) - (ch * 60 + cm);
+        return diff >= 45 && diff <= 75;
+      });
+      if (!upcoming) { await setDeliveryStatus(database, deliveryId, 'skipped'); return; }
+      const payload = scheduleReminderMessage({ phase: 'one_hour', title: upcoming.title });
+      const result = await pushClient.sendToUser(setting.user_id, { ...payload, url: '/#/schedule' });
+      await setDeliveryStatus(database, deliveryId, result.sent > 0 ? 'sent' : 'skipped');
+      return;
+    }
+    if (reminder.type === 'schedule_reflection') {
+      const yesterday = addDays(localDate, -1);
+      const { rows } = await database.query(
+        `SELECT title FROM schedule_items
+         WHERE user_id=$1 AND item_date=$2::date
+           AND status IN ('done','overtime')
+         ORDER BY start_time NULLS LAST,id LIMIT 1`,
+        [setting.user_id, yesterday]
+      );
+      if (!rows.length) { await setDeliveryStatus(database, deliveryId, 'skipped'); return; }
+      const payload = scheduleReminderMessage({ phase: 'finished', title: rows[0].title });
+      const result = await pushClient.sendToUser(setting.user_id, { ...payload, url: '/#/schedule' });
+      await setDeliveryStatus(database, deliveryId, result.sent > 0 ? 'sent' : 'skipped');
+      return;
+    }
+    if (reminder.type === 'empty_day') {
+      const day = await helpers.getDayForUser(setting.user_id, localDate);
+      const hasPlan = day.tasks.length || day.workouts.length || day.diet.length || day.schedule.length;
+      if (hasPlan) { await setDeliveryStatus(database, deliveryId, 'skipped'); return; }
+      const payload = scheduleReminderMessage({ phase: 'empty' });
+      const result = await pushClient.sendToUser(setting.user_id, { ...payload, url: '/#/tasks' });
+      await setDeliveryStatus(database, deliveryId, result.sent > 0 ? 'sent' : 'skipped');
+      return;
+    }
+
     if (reminder.type === 'agenda' || reminder.type === 'agenda_advance') {
       const advanceDays = reminder.type === 'agenda_advance'
         ? Number(setting.agenda_advance_days_before)
@@ -293,6 +346,7 @@ function createScheduler({
               reminderType: reminder.type,
               errorName: err.name,
               errorCode: err.code,
+              errorMessage: err.message,
             });
           }
         }
@@ -318,6 +372,7 @@ function createScheduler({
               alertType: 'bill_due',
               errorName: err.name,
               errorCode: err.code,
+              errorMessage: err.message,
             });
           }
         }
@@ -352,6 +407,7 @@ function createScheduler({
               alertType: 'low_balance',
               errorName: err.name,
               errorCode: err.code,
+              errorMessage: err.message,
             });
           }
         }

@@ -42,6 +42,10 @@ router.put('/settings', async (req, res) => {
     evening_enabled, evening_time, streak_enabled, streak_time,
     agenda_enabled, agenda_time,
     agenda_advance_enabled, agenda_advance_days_before, agenda_advance_time,
+    schedule_two_day_enabled, schedule_two_day_time,
+    schedule_one_hour_enabled, schedule_one_hour_time,
+    schedule_reflection_enabled, schedule_reflection_time,
+    empty_day_enabled, empty_day_time,
     bill_due_enabled, bill_due_days_before, bill_due_time,
     low_balance_enabled, low_balance_threshold, low_balance_time,
   } = req.body;
@@ -50,6 +54,10 @@ router.put('/settings', async (req, res) => {
     ['morning_time', morning_time], ['evening_time', evening_time], ['streak_time', streak_time],
     ['agenda_time', agenda_time],
     ['agenda_advance_time', agenda_advance_time],
+    ['schedule_two_day_time', schedule_two_day_time],
+    ['schedule_one_hour_time', schedule_one_hour_time],
+    ['schedule_reflection_time', schedule_reflection_time],
+    ['empty_day_time', empty_day_time],
     ['bill_due_time', bill_due_time], ['low_balance_time', low_balance_time],
   ]) {
     if (val !== undefined && !TIME_RE.test(val)) {
@@ -61,6 +69,10 @@ router.put('/settings', async (req, res) => {
     ['evening_enabled', evening_enabled], ['streak_enabled', streak_enabled],
     ['agenda_enabled', agenda_enabled],
     ['agenda_advance_enabled', agenda_advance_enabled],
+    ['schedule_two_day_enabled', schedule_two_day_enabled],
+    ['schedule_one_hour_enabled', schedule_one_hour_enabled],
+    ['schedule_reflection_enabled', schedule_reflection_enabled],
+    ['empty_day_enabled', empty_day_enabled],
     ['bill_due_enabled', bill_due_enabled], ['low_balance_enabled', low_balance_enabled],
   ]) {
     if (value !== undefined && typeof value !== 'boolean') {
@@ -109,13 +121,25 @@ router.put('/settings', async (req, res) => {
        bill_due_time = COALESCE($17, bill_due_time),
        low_balance_enabled = COALESCE($18, low_balance_enabled),
        low_balance_threshold = COALESCE($19, low_balance_threshold),
-       low_balance_time = COALESCE($20, low_balance_time)
+       low_balance_time = COALESCE($20, low_balance_time),
+       schedule_two_day_enabled = COALESCE($21, schedule_two_day_enabled),
+       schedule_two_day_time = COALESCE($22, schedule_two_day_time),
+       schedule_one_hour_enabled = COALESCE($23, schedule_one_hour_enabled),
+       schedule_one_hour_time = COALESCE($24, schedule_one_hour_time),
+       schedule_reflection_enabled = COALESCE($25, schedule_reflection_enabled),
+       schedule_reflection_time = COALESCE($26, schedule_reflection_time),
+       empty_day_enabled = COALESCE($27, empty_day_enabled),
+       empty_day_time = COALESCE($28, empty_day_time)
      WHERE user_id=$1 RETURNING *`,
     [userId, timezone, smart_enabled, morning_enabled, morning_time, evening_enabled, evening_time,
       streak_enabled, streak_time, agenda_enabled, agenda_time,
       agenda_advance_enabled, agenda_advance_days_before, agenda_advance_time,
       bill_due_enabled, bill_due_days_before, bill_due_time,
-      low_balance_enabled, low_balance_threshold, low_balance_time]
+      low_balance_enabled, low_balance_threshold, low_balance_time,
+      schedule_two_day_enabled, schedule_two_day_time,
+      schedule_one_hour_enabled, schedule_one_hour_time,
+      schedule_reflection_enabled, schedule_reflection_time,
+      empty_day_enabled, empty_day_time]
   );
   res.json({ settings: rows[0] });
 });
