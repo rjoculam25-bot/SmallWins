@@ -41,11 +41,7 @@ const PageGoals = (() => {
       : `No scored days yet this week. Rest and open space count, too. ${previous.activeDays ? `Last week’s snapshot was ${previous.average}%.` : 'When you’re ready, choose one small plan.'}`;
 
     return `
-      <div class="date-nav">
-        <button data-nav="-1" aria-label="Previous day">‹</button>
-        <div class="date-label">${DateUtil.label(date)}</div>
-        <button data-nav="1" aria-label="Next day">›</button>
-      </div>
+      <div class="week-host"></div>
 
       <div class="goals-cards-host"></div>
 
@@ -275,11 +271,9 @@ const PageGoals = (() => {
   }
 
   function wire(el, date) {
-    el.querySelectorAll('[data-nav]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        AppState.date = DateUtil.addDays(AppState.date, Number(btn.dataset.nav));
-        render(el);
-      });
+    WeekStrip.attach(el.querySelector('.week-host'), 'goals', date, null, (next) => {
+      AppState.date = next;
+      render(el);
     });
 
     const goalForm = el.querySelector('#goal-form');

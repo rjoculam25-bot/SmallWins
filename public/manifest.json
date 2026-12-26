@@ -3,7 +3,7 @@
   "name": "Small Wins — Daily Progress Tracker",
   "short_name": "Small Wins",
   "description": "Celebrate your daily progress, one small win at a time. Works offline and syncs when you're back online.",
-  "start_url": "/#/",
+  "start_url": "/",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",

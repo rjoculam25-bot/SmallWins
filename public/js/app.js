@@ -577,7 +577,11 @@ window.addEventListener('hashchange', () => {
 
 // ---------------- Boot ----------------
 (function boot() {
-  if (typeof Push !== 'undefined') Push.registerServiceWorker();
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('/sw.js').catch((error) => {
+      console.warn('Service worker registration failed:', error);
+    });
+  }
   if (typeof Install !== 'undefined') Install.init();
   UI.movePill();
   const resetToken = new URLSearchParams(window.location.hash.slice(1)).get('reset_token');

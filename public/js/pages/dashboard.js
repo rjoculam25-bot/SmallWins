@@ -16,17 +16,19 @@ const PageDashboard = (() => {
     }
     const date = AppState.date || DateUtil.today();
     const version = ++renderVersion;
-    const [data, strip, profile, upcomingEvents] = await Promise.all([
+    const [data, strip, profile, upcomingEvents, totals] = await Promise.all([
       Api.get(`/dashboard?date=${date}`),
       Api.get(`/dashboard/strip?date=${date}`).catch(() => null),
       Api.get('/auth/me').catch(() => Api.getUser() || {}),
       Api.get(`/schedule/upcoming?from=${DateUtil.today()}`),
+      Api.get('/dashboard/totals').catch(() => null),
     ]);
     if (version !== renderVersion) return;
     data.shareExtras = {
       past: (strip && Array.isArray(strip.past)) ? strip.past : [],
       link: buildShareLink(profile && profile.username),
       avatar: profile && profile.avatar,
+      totals,
     };
     data.upcomingEvents = upcomingEvents;
     const controls = el.querySelector('.dashboard-date-controls');
@@ -35,9 +37,7 @@ const PageDashboard = (() => {
     content.innerHTML = template(data, date, strip, profile);
     content.classList.remove('date-content-enter');
     requestAnimationFrame(() => content.classList.add('date-content-enter'));
-    const shareName = profile && profile.username
-      ? `@${profile.username}`
-      : (((Api.getUser() || {}).name || '').trim() || 'Small Wins member');
+    const shareName = displayName((profile && profile.name) || (Api.getUser() || {}).name);
     wire(content, el, data, date, shareName);
     refreshXp();
   }
@@ -80,7 +80,7 @@ const PageDashboard = (() => {
     const pendingTasks = data.tasks.filter((task) => !task.done);
     const pendingAgenda = data.schedule.filter((item) => item.status === 'pending');
     const shareStats = buildShareStats(data);
-    const shareName = profile.username ? `@${profile.username}` : (((Api.getUser() || {}).name || '').trim() || 'Small Wins member');
+    const shareName = displayName(profile.name || (Api.getUser() || {}).name);
 
     const onboarding = onboardingHtml(data, date);
     return `
@@ -106,7 +106,7 @@ const PageDashboard = (() => {
         </div>
         <div>
           <p class="rating-label" style="color:${color}">${pct == null ? 'A fresh start' : ratingDisplayLabel(s.rating)}</p>
-          <p class="rating-sub">${pct == null ? `Nothing planned yet for ${DateUtil.label(date).toLowerCase()}.` : `${s.earned} of ${s.possible} points earned`}</p>
+          <p class="rating-sub">${pct == null ? `Nothing planned yet for ${DateUtil.label(date).replace(/^(Today|Yesterday|Tomorrow)$/, (word) => word.toLowerCase())}.` : `${s.earned} of ${s.possible} points earned`}</p>
           ${pct == null ? '' : `<p class="score-left">${s.earned < s.possible ? `${s.possible - s.earned} points still open` : 'Everything planned is done'}</p>`}
         </div>
       </div>
@@ -158,6 +158,9 @@ const PageDashboard = (() => {
         <div class="share-format" role="group" aria-label="Card size">
           <button type="button" class="btn btn-sm ${getCardFormat() === 'story' ? 'btn-primary' : 'btn-ghost'}" data-card-format="story">Story 9:16</button>
           <button type="button" class="btn btn-sm ${getCardFormat() === 'feed' ? 'btn-primary' : 'btn-ghost'}" data-card-format="feed">Post 4:5</button>
+        </div>
+        <div class="share-format" role="group" aria-label="Card colour">
+          ${Object.entries(CARD_STYLES).map(([key, style]) => `<button type="button" class="btn btn-sm ${getCardStyle() === key ? 'btn-primary' : 'btn-ghost'}" data-card-style="${key}">${style.label}</button>`).join('')}
         </div>
         <div class="share-preview" id="share-preview" aria-label="Preview of your progress card"></div>
         <p class="share-caption-label">CAPTION PREVIEW</p>
@@ -547,6 +550,16 @@ const PageDashboard = (() => {
         renderPreview();
       });
     });
+    el.querySelectorAll('[data-card-style]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        try { localStorage.setItem('selfup_card_style', btn.dataset.cardStyle); } catch (error) { /* ignore */ }
+        el.querySelectorAll('[data-card-style]').forEach((other) => {
+          other.classList.toggle('btn-primary', other === btn);
+          other.classList.toggle('btn-ghost', other !== btn);
+        });
+        renderPreview();
+      });
+    });
     const urlInput = el.querySelector('#share-public-url');
     if (urlInput) {
       urlInput.addEventListener('change', () => {
@@ -653,14 +666,6 @@ const PageDashboard = (() => {
     return metrics.filter((metric) => metric.done > 0);
   }
 
-  const THEMES = [
-    { name: 'midnight', bg: ['#121824', '#202d3b', '#17232d'], accent: '#4fd1ae', glow: 'rgba(79,209,174,0.10)', glow2: 'rgba(232,181,77,0.08)' },
-    { name: 'sunrise', bg: ['#2a1a2e', '#4a2740', '#2d1b2a'], accent: '#ffb86b', glow: 'rgba(255,184,107,0.12)', glow2: 'rgba(255,107,129,0.09)' },
-    { name: 'ocean', bg: ['#0e1f2e', '#12425a', '#0d2a3a'], accent: '#6ee7f9', glow: 'rgba(110,231,249,0.11)', glow2: 'rgba(79,209,174,0.08)' },
-    { name: 'forest', bg: ['#0f1f1a', '#1c3a2e', '#12281f'], accent: '#8be28b', glow: 'rgba(139,226,139,0.10)', glow2: 'rgba(232,215,120,0.08)' },
-    { name: 'violet', bg: ['#17162b', '#2c2559', '#1b1a38'], accent: '#b9a6ff', glow: 'rgba(185,166,255,0.12)', glow2: 'rgba(110,231,249,0.08)' },
-  ];
-
   const HOOKS = {
     strong: ['Another day, another win.', 'Quietly stacking wins.', 'This is what consistency looks like.', 'Small steps. Big days.'],
     steady: ['Showed up. That counts.', 'Progress, one small win at a time.', 'Not perfect. Still moving.', 'Built a better day, bit by bit.'],
@@ -675,10 +680,6 @@ const PageDashboard = (() => {
   function pickHook(score, date) {
     const group = score == null ? HOOKS.fresh : score >= 85 ? HOOKS.strong : score >= 60 ? HOOKS.steady : HOOKS.gentle;
     return group[dateSeed(date) % group.length];
-  }
-
-  function pickTheme(date) {
-    return THEMES[dateSeed(`t${date}`) % THEMES.length];
   }
 
   function shareLinkBase() {
@@ -704,6 +705,18 @@ const PageDashboard = (() => {
     const winsCount = stats.reduce((sum, metric) => sum + metric.done, 0);
     const streak = date === DateUtil.today() && data.streak >= 2 ? data.streak : null;
     const past = Array.isArray(extras.past) ? extras.past.slice(-7) : [];
+    const scoredPast = past.filter((day) => day.percentage != null).map((day) => Number(day.percentage));
+    const sevenDayAverage = scoredPast.length
+      ? Math.round(scoredPast.reduce((sum, score) => sum + score, 0) / scoredPast.length)
+      : null;
+    const strongest = stats.length
+      ? [...stats].sort((a, b) => ((b.done / b.total) - (a.done / a.total)) || (b.done - a.done))[0]
+      : null;
+    const totals = extras.totals || {};
+    const level = Number.isFinite(Number(totals.level)) ? Number(totals.level) : null;
+    const latestMilestone = Array.isArray(totals.milestones) && totals.milestones.length
+      ? totals.milestones[0].label
+      : null;
     const link = extras.link || '';
     return {
       brand: 'SMALL WINS',
@@ -713,13 +726,21 @@ const PageDashboard = (() => {
       score: hasScore ? String(data.summary.percentage) : null,
       rating: hasScore ? ratingDisplayLabel(data.summary.rating) : 'A fresh start is still progress.',
       date: DateUtil.label(date),
-      username: username.trim() || 'Small Wins member',
+      username: displayName(username),
       avatar: typeof extras.avatar === 'string' ? extras.avatar : '',
       stats,
       winsCount,
       streak,
+      level,
+      latestMilestone,
+      sevenDayAverage,
+      strongest: strongest ? strongest.label : null,
+      achievement: [
+        winsCount ? `${winsCount} wins logged` : 'One small win can start here',
+        level ? `Level ${level}` : '',
+        streak ? `${streak}-day streak` : '',
+      ].filter(Boolean).join(' · '),
       past: past.map((day) => ({ date: day.date, percentage: day.percentage == null ? null : Number(day.percentage) })),
-      theme: pickTheme(date),
       footer: hasScore ? 'Progress, not perfection.' : 'Your journey starts with one small win.',
       invitation: 'Want to make progress too? Start with Small Wins.',
       cta: 'Build your own streak',
@@ -730,25 +751,43 @@ const PageDashboard = (() => {
     };
   }
 
-  const CAPTION_OPENERS = [
-    'A little progress adds up.',
-    'Tiny steps, real momentum.',
-    'Quietly getting better.',
-    'Showing up, one small win at a time.',
-  ];
+  // The account name, never an email address.
+  function displayName(name) {
+    const value = String(name || '').trim();
+    if (!value || /\S+@\S+\.\S+/.test(value)) return 'Small Wins member';
+    if (value === 'Small Wins member') return value;
+    return value.replace(/^@/, '').split(/\s+/)[0].slice(0, 32) || 'Small Wins member';
+  }
+
+  function isLocalLink(link) {
+    return /\/\/(localhost|127\.|192\.168\.|10\.)/.test(link);
+  }
 
   function buildShareMessage(data, date, username = 'Small Wins member', extras = {}) {
-    const title = date === DateUtil.today() ? 'today' : DateUtil.label(date);
+    const today = date === DateUtil.today();
     const score = data.summary.percentage;
+    const day = today ? 'Today' : DateUtil.label(date);
     const stats = buildShareStats(data)
       .map((metric) => `${metric.done}/${metric.total} ${metric.label.toLowerCase()}`)
       .join(' · ');
-    const progress = score == null ? 'A fresh start is still progress.' : `My Small Wins score: ${score}% (${ratingDisplayLabel(data.summary.rating)}).`;
-    const details = stats ? ` ${stats}.` : '';
-    const streak = date === DateUtil.today() && data.streak >= 2 ? ` ${data.streak}-day streak.` : '';
-    const opener = CAPTION_OPENERS[dateSeed(date) % CAPTION_OPENERS.length];
-    const link = extras.link ? ` Try it: ${extras.link}` : '';
-    return `${opener} ${title === 'today' ? 'Today' : title}: ${progress}${details}${streak} — ${username.trim() || 'Small Wins member'}. Want to make progress too? Start with Small Wins.${link} #SmallWins #DailyProgress`;
+    const totals = extras.totals || {};
+    const level = Number.isFinite(Number(totals.level)) ? Number(totals.level) : null;
+    const latestMilestone = Array.isArray(totals.milestones) && totals.milestones.length
+      ? totals.milestones[0].label
+      : null;
+    const achievements = [
+      today && data.streak >= 2 ? `${data.streak}-day streak` : '',
+      level ? `Level ${level}` : '',
+      today && latestMilestone ? latestMilestone : '',
+    ].filter(Boolean);
+    return [
+      score == null ? `${day}: a fresh start` : `${day}: ${score}% done`,
+      stats,
+      achievements.join(' · '),
+      `— ${displayName(username)}`,
+      extras.link && !isLocalLink(extras.link) ? extras.link : '',
+      '#SmallWins',
+    ].filter(Boolean).join('\n');
   }
 
   const CARD_FORMATS = {
@@ -760,260 +799,111 @@ const PageDashboard = (() => {
     try { return localStorage.getItem('selfup_card_format') === 'feed' ? 'feed' : 'story'; } catch (error) { return 'story'; }
   }
 
-  function drawRing(ctx, cx, cy, radius, pct, accent) {
-    ctx.lineWidth = 26;
-    ctx.lineCap = 'round';
-    ctx.strokeStyle = 'rgba(255,255,255,0.10)';
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    if (pct > 0) {
-      ctx.strokeStyle = accent;
-      ctx.beginPath();
-      ctx.arc(cx, cy, radius, -Math.PI / 2, -Math.PI / 2 + (Math.PI * 2 * Math.min(pct, 100)) / 100);
-      ctx.stroke();
-    }
-    ctx.lineCap = 'butt';
+  const CARD_STYLES = {
+    light: { label: 'Light', bg: '#fbfaf7', ink: '#16213a', soft: '#5d6779', line: '#d9d6cd', accent: '#1f3a68' },
+    navy: { label: 'Navy', bg: '#14213d', ink: '#f7f5ef', soft: '#aab5cc', line: '#33415f', accent: '#d9b566' },
+    forest: { label: 'Forest', bg: '#163a30', ink: '#f4f1e8', soft: '#a9c0b6', line: '#345a4e', accent: '#e3c27a' },
+  };
+
+  function getCardStyle() {
+    try { return CARD_STYLES[localStorage.getItem('selfup_card_style')] ? localStorage.getItem('selfup_card_style') : 'light'; } catch (error) { return 'light'; }
   }
 
   async function drawAchievementCard(data, date, username, extras = {}, format = getCardFormat()) {
-    const size = CARD_FORMATS[format] || CARD_FORMATS.story;
-    const W = size.width;
-    const H = size.height;
+    const { width: W, height: H } = CARD_FORMATS[format] || CARD_FORMATS.story;
     const story = format !== 'feed';
+    const card = buildAchievementCardContent(data, date, username, extras);
+    const color = CARD_STYLES[getCardStyle()];
+    const serif = "'Source Serif 4', Georgia, serif";
+    const sans = "'Source Sans 3', Arial, sans-serif";
+    if (document.fonts) await Promise.all([`700 40px ${serif}`, `600 30px ${sans}`, `400 30px ${sans}`].map((font) => document.fonts.load(font).catch(() => {})));
+    const avatar = await loadCardAvatar(card.avatar);
     const canvas = document.createElement('canvas');
     canvas.width = W;
     canvas.height = H;
     const ctx = canvas.getContext('2d');
-    const card = buildAchievementCardContent(data, date, username, extras);
-    const avatar = await loadCardAvatar(card.avatar);
-    const t = card.theme;
-    const score = card.score;
-    const stats = card.stats;
-    const top = story ? 150 : 64; // Stories get extra top margin so IG/FB overlays don't cover the brand.
+    const L = 96;
+    const R = W - 96;
+    const box = (x, y, width, height, fill) => { ctx.fillStyle = fill; ctx.fillRect(x, y, width, height); };
+    const text = (value, x, y, font, fill, align = 'left', max = R - L) => {
+      ctx.font = font;
+      ctx.fillStyle = fill;
+      ctx.textAlign = align;
+      ctx.fillText(value, x, y, max);
+    };
+    const day = new Date(`${date}T00:00:00`);
+    const format2 = (options) => day.toLocaleDateString('en-US', options);
 
-    const gradient = ctx.createLinearGradient(0, 0, W, H);
-    gradient.addColorStop(0, t.bg[0]);
-    gradient.addColorStop(0.58, t.bg[1]);
-    gradient.addColorStop(1, t.bg[2]);
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, W, H);
-    ctx.fillStyle = t.glow;
-    ctx.beginPath();
-    ctx.arc(900, top + 90, 300, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.fillStyle = t.glow2;
-    ctx.beginPath();
-    ctx.arc(100, H - 160, 320, 0, Math.PI * 2);
-    ctx.fill();
+    box(0, 0, W, H, color.bg);
+    // Stories keep clear of the Instagram and Facebook overlays.
+    const top = story ? 230 : 100;
+    text('Small Wins', L, top, `700 40px ${serif}`, color.ink);
+    text('Daily record', R, top, `400 32px ${sans}`, color.soft, 'right');
+    box(L, top + 30, R - L, 3, color.ink);
 
-    // Brand row
-    ctx.fillStyle = t.accent;
-    fillRoundedRect(ctx, 76, top, 66, 66, 20);
-    ctx.fillStyle = t.bg[0];
-    ctx.font = '700 27px Arial';
-    ctx.fillText(card.mark, 88, top + 43);
-    ctx.fillStyle = '#f5f7fa';
-    ctx.font = '700 34px Arial';
-    ctx.fillText(card.brand, 166, top + 43);
+    text(format2({ weekday: 'long' }), L, top + 118, `700 62px ${serif}`, color.ink);
+    text(format2({ month: 'long', day: 'numeric', year: 'numeric' }), L, top + 164, `400 34px ${sans}`, color.soft);
+    text(card.hook, L, top + (story ? 214 : 210), `600 30px ${sans}`, color.soft, 'left', 600);
+    text(card.achievement, R, top + (story ? 214 : 210), `600 30px ${sans}`, color.accent, 'right', 500);
 
-    // Streak pill (top right), only when truthful
-    if (card.streak) {
-      const label = `${card.streak}-DAY STREAK`;
-      ctx.font = '700 22px Arial';
-      const w = ctx.measureText(label).width + 48;
-      ctx.fillStyle = 'rgba(255,255,255,0.10)';
-      fillRoundedRect(ctx, W - 76 - w, top + 8, w, 50, 25);
-      ctx.fillStyle = t.accent;
-      ctx.fillText(label, W - 76 - w + 24, top + 41);
+    const scoreY = top + (story ? 500 : 388);
+    const size = story ? 300 : 220;
+    const score = card.score === null ? '—' : String(Math.round(Number(card.score)));
+    text(score, L - 6, scoreY, `700 ${size}px ${serif}`, color.ink);
+    const scoreWidth = ctx.measureText(score).width;
+    if (card.score !== null) text('%', L + scoreWidth + 6, scoreY, `600 ${size / 3}px ${serif}`, color.accent);
+    text(card.score === null ? 'No score yet' : card.rating, R, scoreY - 52, `600 44px ${sans}`, color.ink, 'right', 320);
+    text(card.streak ? `${card.streak}-day streak` : 'of the day’s plan', R, scoreY - 4, `400 32px ${sans}`, color.soft, 'right', 320);
+    box(L, scoreY + 40, R - L, 14, color.line);
+    box(L, scoreY + 40, (R - L) * Math.min(100, Number(card.score) || 0) / 100, 14, color.accent);
+
+    let y = scoreY + (story ? 130 : 92);
+    const row = story ? 110 : 82;
+    const names = { Tasks: 'Tasks completed', Workouts: 'Workouts done', Meals: 'Meals logged', Agenda: 'Plans kept' };
+    const rows = card.stats.length ? card.stats : [{ label: 'A new day to begin' }];
+    rows.forEach((metric) => {
+      text(names[metric.label] || metric.label, L, y + row * 0.3, `400 38px ${sans}`, color.ink);
+      if (metric.total) text(`${metric.done} of ${metric.total}`, R, y + row * 0.3, `700 42px ${serif}`, color.ink, 'right');
+      box(L, y + row * 0.62, R - L, 1, color.line);
+      y += row;
+    });
+
+    const footer = H - (story ? 230 : 70);
+    const barHeight = Math.min(story ? 420 : 280, footer - y - 210);
+    if (barHeight > 30 && card.past.filter((item) => item.percentage != null).length >= 2) {
+      y += story ? 40 : 16;
+      const trendLabel = card.sevenDayAverage != null
+        ? `Last 7 days · ${card.sevenDayAverage}% average`
+        : 'Last 7 days';
+      text(trendLabel, L, y, `600 30px ${sans}`, color.soft);
+      const base = y + 24 + barHeight;
+      const slot = (R - L + 18) / 7;
+      card.past.forEach((item, i) => {
+        const x = L + i * slot;
+        box(x, base - barHeight, slot - 18, barHeight, color.line);
+        const height = barHeight * (Number(item.percentage) || 0) / 100;
+        box(x, base - height, slot - 18, height, color.accent);
+        const weekday = new Date(`${item.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' });
+        text(weekday, x + (slot - 18) / 2, base + 36, `400 26px ${sans}`, color.soft, 'center');
+      });
     }
 
-    // Hook
-    let y = top + (story ? 150 : 140);
-    ctx.fillStyle = '#f5f7fa';
-    ctx.font = `700 ${story ? 58 : 54}px Arial`;
-    wrapText(ctx, card.hook, 80, y, 920, 66, 2);
-    y += card.hook.length > 26 ? (story ? 150 : 130) : (story ? 90 : 70);
-
-    // Ring + score
-    const ringR = story ? 190 : 118;
-    const cx = 80 + ringR + 14;
-    const cy = y + ringR + 20;
-    drawRing(ctx, cx, cy, ringR, score === null ? 0 : Number(score), t.accent);
-    ctx.textAlign = 'center';
-    ctx.fillStyle = '#f5f7fa';
-    if (score === null) {
-      ctx.font = '700 58px Arial';
-      ctx.fillText('START', cx, cy - 4);
-      ctx.fillText('SMALL', cx, cy + 60);
-    } else {
-      ctx.font = `700 ${story ? 120 : 84}px Arial`;
-      ctx.fillText(score, cx - 8, cy + (story ? 30 : 20));
-      ctx.fillStyle = '#a4b0ba';
-      ctx.font = '700 34px Arial';
-      ctx.fillText('% score', cx, cy + (story ? 88 : 62));
-    }
-    ctx.textAlign = 'left';
-
-    // Right of ring: rating + wins count
-    const rx = cx + ringR + 60;
-    ctx.fillStyle = t.accent;
-    ctx.font = '700 40px Arial';
-    ctx.fillText(card.rating, rx, cy - 40, W - rx - 60);
-    ctx.fillStyle = '#a4b0ba';
-    ctx.font = '500 26px Arial';
-    ctx.fillText(card.date, rx, cy + 8, W - rx - 60);
-    if (card.winsCount > 0) {
-      ctx.fillStyle = '#f5f7fa';
-      ctx.font = '700 54px Arial';
-      ctx.fillText(String(card.winsCount), rx, cy + 84);
-      const numW = ctx.measureText(String(card.winsCount)).width;
-      ctx.fillStyle = '#d8e1e6';
-      ctx.font = '600 26px Arial';
-      ctx.fillText(card.winsCount === 1 ? 'small win' : 'small wins', rx + numW + 14, cy + 84);
-    }
-    y = cy + ringR + (story ? 60 : 56);
-
-    const identitySize = 58;
-    const identityX = 80;
-    const identityY = y - identitySize + 12;
+    box(L, footer - 82, R - L, 1, color.line);
     ctx.save();
     ctx.beginPath();
-    ctx.arc(identityX + identitySize / 2, identityY + identitySize / 2, identitySize / 2, 0, Math.PI * 2);
+    ctx.arc(L + 34, footer - 20, 34, 0, Math.PI * 2);
     ctx.clip();
-    if (avatar) {
-      ctx.drawImage(avatar, identityX, identityY, identitySize, identitySize);
-    } else {
-      ctx.fillStyle = t.accent;
-      ctx.fillRect(identityX, identityY, identitySize, identitySize);
-      ctx.fillStyle = t.bg[0];
-      ctx.font = '700 30px Arial';
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(card.username.replace(/^@/, '').slice(0, 1).toUpperCase() || '?', identityX + identitySize / 2, identityY + identitySize / 2);
-      ctx.textAlign = 'left';
-      ctx.textBaseline = 'alphabetic';
+    if (avatar) ctx.drawImage(avatar, L, footer - 54, 68, 68);
+    else {
+      box(L, footer - 54, 68, 68, color.accent);
+      text(Array.from(card.username)[0].toUpperCase(), L + 34, footer - 8, `700 34px ${serif}`, color.bg, 'center');
     }
     ctx.restore();
-    ctx.strokeStyle = 'rgba(255,255,255,0.65)';
-    ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(identityX + identitySize / 2, identityY + identitySize / 2, identitySize / 2, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.fillStyle = '#d8e1e6';
-    ctx.font = '600 25px Arial';
-    ctx.fillText(`Completed by ${card.username}`, identityX + identitySize + 18, y, 844);
-    y += 34;
-    ctx.strokeStyle = 'rgba(245,247,250,0.16)';
-    ctx.lineWidth = 2;
-    ctx.beginPath();
-    ctx.moveTo(80, y);
-    ctx.lineTo(1000, y);
-    ctx.stroke();
-    y += story ? 56 : 30;
-
-    // Metrics
-    if (story) {
-      ctx.fillStyle = '#f5f7fa';
-      ctx.font = '700 20px Arial';
-      ctx.letterSpacing = '3px';
-      ctx.fillText('SMALL WINS, MADE VISIBLE', 80, y);
-      ctx.letterSpacing = '0px';
-      y += 30;
-    }
-    const gap = 18;
-    const columns = stats.length === 1 ? 1 : 2;
-    const cellWidth = (920 - gap * (columns - 1)) / columns;
-    const cellHeight = story ? 112 : 92;
-    stats.slice(0, 4).forEach((metric, index) => {
-      const x = 80 + (index % columns) * (cellWidth + gap);
-      const cellY = y + Math.floor(index / columns) * (cellHeight + gap);
-      ctx.fillStyle = 'rgba(255,255,255,0.07)';
-      fillRoundedRect(ctx, x, cellY, cellWidth, cellHeight, 20);
-      ctx.fillStyle = '#a4b0ba';
-      ctx.font = '600 20px Arial';
-      ctx.fillText(metric.label.toUpperCase(), x + 24, cellY + (story ? 38 : 33));
-      ctx.fillStyle = '#f5f7fa';
-      ctx.font = '700 42px Arial';
-      ctx.fillText(`${metric.done}/${metric.total}`, x + 24, cellY + (story ? 87 : 74));
-    });
-    const metricRows = Math.max(1, Math.ceil(Math.min(stats.length, 4) / columns));
-    if (!stats.length) {
-      ctx.fillStyle = 'rgba(255,255,255,0.07)';
-      fillRoundedRect(ctx, 80, y, 920, 140, 20);
-      ctx.fillStyle = '#d8e1e6';
-      ctx.font = '600 28px Arial';
-      ctx.fillText('Nothing logged for this day yet.', 108, y + 56);
-      ctx.fillStyle = '#a4b0ba';
-      ctx.font = '500 23px Arial';
-      ctx.fillText('Make a plan. Show up. Count the small wins.', 108, y + 100);
-    }
-    y += (stats.length ? metricRows * (cellHeight + gap) : 158) + 14;
-
-    // Last 7 days consistency bars (real scores only)
-    const scoredPast = card.past.filter((day) => day.percentage != null).length;
-    if (card.past.length && scoredPast >= 2) {
-      ctx.fillStyle = '#f5f7fa';
-      ctx.font = '700 20px Arial';
-      ctx.letterSpacing = '3px';
-      ctx.fillText('LAST 7 DAYS', 80, y + 20);
-      ctx.letterSpacing = '0px';
-      const barArea = story ? 130 : 70;
-      const slot = 920 / 7;
-      card.past.forEach((day, index) => {
-        const bx = 80 + index * slot + 8;
-        const bw = slot - 16;
-        const base = y + 40 + barArea;
-        ctx.fillStyle = 'rgba(255,255,255,0.08)';
-        fillRoundedRect(ctx, bx, base - barArea, bw, barArea, 10);
-        if (day.percentage != null) {
-          const bh = Math.max(10, (barArea * day.percentage) / 100);
-          ctx.fillStyle = t.accent;
-          fillRoundedRect(ctx, bx, base - bh, bw, bh, 10);
-        }
-        const dow = new Date(`${day.date}T00:00:00`).toLocaleDateString('en-US', { weekday: 'short' }).slice(0, 1);
-        ctx.fillStyle = '#81909a';
-        ctx.font = '600 18px Arial';
-        ctx.textAlign = 'center';
-        ctx.fillText(dow, bx + bw / 2, base + 26);
-        ctx.textAlign = 'left';
-      });
-      y += 40 + barArea + 50;
-    }
-
-    // CTA block pinned to the bottom (above story safe zone)
-    const bottomPad = story ? 250 : 56;
-    const ctaH = story ? 150 : 124;
-    const ctaY = Math.max(y + 24, H - bottomPad - ctaH - 20);
-    ctx.fillStyle = 'rgba(255,255,255,0.08)';
-    fillRoundedRect(ctx, 80, ctaY, 920, ctaH, 28);
-    ctx.fillStyle = t.accent;
-    ctx.font = '700 34px Arial';
-    ctx.fillText(card.cta, 112, ctaY + (story ? 56 : 50), 856);
-    ctx.fillStyle = '#d8e1e6';
-    ctx.font = '500 25px Arial';
-    ctx.fillText(card.linkLabel ? `Start at ${card.linkLabel}` : card.invitation, 112, ctaY + (story ? 102 : 92), 856);
-    ctx.fillStyle = '#81909a';
-    ctx.font = '500 20px Arial';
-    ctx.fillText(`${card.hashtag}  ·  ${card.developer}`, 80, H - bottomPad + 10);
+    text(card.username, L + 88, footer - 8, `700 36px ${serif}`, color.ink, 'left', 480);
+    const site = card.link && !isLocalLink(card.link) ? displayLink(card.link).split('/?')[0] : '';
+    text(site || card.hashtag, R, footer - 8, `400 30px ${sans}`, color.soft, 'right', 320);
+    text(card.developer, W / 2, footer + 46, `400 20px ${sans}`, color.soft, 'center');
     return canvas;
-  }
-
-  function wrapText(ctx, text, x, y, maxWidth, lineHeight, maxLines) {
-    const words = String(text).split(' ');
-    let line = '';
-    let lines = 0;
-    words.forEach((word, index) => {
-      const test = line ? `${line} ${word}` : word;
-      if (ctx.measureText(test).width > maxWidth && line) {
-        ctx.fillText(line, x, y + lines * lineHeight);
-        lines += 1;
-        line = word;
-      } else {
-        line = test;
-      }
-      if (index === words.length - 1 && lines < maxLines) ctx.fillText(line, x, y + lines * lineHeight);
-    });
   }
 
   function loadCardAvatar(source) {

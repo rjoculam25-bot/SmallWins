@@ -50,6 +50,21 @@ const WeekStrip = (() => {
     });
   }
 
+  const weeks = {};
+  // Used by the other pages. kind picks which marks to show ('tasks', 'body'), or null for none.
+  function attach(host, name, date, kind, onSelect) {
+    const week = DateUtil.weekStart(date);
+    const marks = (days) => (kind && days
+      ? Object.fromEntries(days.map((day) => [day.date, day.activity && day.activity[kind]])) : null);
+    const choose = (next) => { mount(host, name, next, null, choose); onSelect(next); };
+    mount(host, name, date, marks(weeks[week]), choose);
+    if (!kind) return;
+    Api.get(`/dashboard/strip?date=${date}`).then((strip) => {
+      weeks[week] = strip.days;
+      if (host.selected === date) mount(host, name, date, marks(strip.days), choose);
+    }).catch(() => {});
+  }
+
   function wire(host) {
     const go = (date) => host.onSelect(date);
     const strip = host.firstElementChild;
@@ -76,7 +91,7 @@ const WeekStrip = (() => {
     });
   }
 
-  return { mount, title };
+  return { mount, attach, title };
 })();
 
 if (typeof module !== 'undefined') module.exports = WeekStrip;

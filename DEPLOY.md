@@ -45,6 +45,39 @@ npm test                 # unit tests (database tests are skipped without TEST_D
 TEST_DATABASE_URL=postgresql://postgres:postgres@localhost:5432/selfup_test npm test   # include DB integration tests, use a throwaway database
 npx playwright install chromium && npm run test:e2e   # browser tests
 ```
+
+GitHub Actions runs the unit suite, dependency security audit, Playwright suite, migrations, and Docker build on every push and pull request. Dependabot proposes weekly npm and GitHub Actions updates.
+
+Set repository variable `APP_URL` for the scheduled live-health workflow. It checks `/api/health/live` and `/api/health/ready` every 15 minutes.
+
+For live integration verification:
+
+```powershell
+APP_URL=https://your-app.example.com LIVE_TEST_EMAIL=test@example.com LIVE_TEST_PASSWORD='test-password' npm run verify:live
+```
+
+This verifies push configuration and password-reset acceptance. Delivery must still be confirmed in the test inbox and on the subscribed test device.
+
+For a real hosted backup restore test:
+
+```powershell
+DATABASE_URL='postgresql://...' BACKUP_FILE='./backups/selfup-hosted.dump' RESTORE_DATABASE_URL='postgresql://..._restore_test' npm run verify:hosted-backup
+```
+
+## Automated deployment
+
+Set repository variable `DEPLOY_ENABLED=true` to enable deployment of `main`.
+Configure these repository variables:
+
+| Name | Value |
+| --- | --- |
+| `APP_URL` | Public HTTPS URL of the app |
+| `RAILWAY_SERVICE` | Railway service name or ID |
+
+Configure repository secret `RAILWAY_TOKEN` with a Railway API token.
+GitHub Actions will publish `ghcr.io/<owner>/<repository>:latest` and the commit SHA for pushes to `main`, then deploy with Railway and retry `/api/health/live` and `/api/health/ready` before reporting success.
+
+`npm run test:e2e` resets only a database whose name contains `test`, applies every migration, and starts the app against that disposable database. Set `TEST_DATABASE_URL` to use a different throwaway database; the test setup refuses to reset local or production databases with names that do not contain `test`.
 Bump the `CACHE` version in `public/sw.js` whenever files in `public/` change, so installed copies refresh.
 
 ## Security notes

@@ -116,6 +116,46 @@ test('the service worker precaches every script the page loads', () => {
   }
 });
 
+test('frontend dialogs use the shared UI layer instead of native browser dialogs', () => {
+  const publicDir = path.join(__dirname, '..', 'public');
+  const files = [];
+  (function walk(dir) {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (entry.isDirectory()) walk(full);
+      else if (/\.js$/.test(entry.name)) files.push(full);
+    }
+  })(publicDir);
+  for (const file of files) {
+    const text = fs.readFileSync(file, 'utf8');
+    const code = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    const nativeCalls = code.split(/\r?\n/).filter((line) =>
+      !/^\s*(?:async\s+)?function\s+(?:alert|confirm|prompt)\s*\(/.test(line)
+      && /(^|[^.])\b(?:alert|confirm|prompt)\s*\(/.test(line)
+    );
+    assert.deepEqual(nativeCalls, [], `${file} uses a native browser dialog`);
+  }
+});
+
+test('the app exposes a consistent installable PWA manifest', () => {
+  const publicDir = path.join(__dirname, '..', 'public');
+  const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+  const manifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'manifest.json'), 'utf8'));
+  const webManifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'manifest.webmanifest'), 'utf8'));
+
+  assert.match(html, /<link rel="manifest" href="\/manifest\.json">/);
+  assert.equal(manifest.start_url, '/');
+  assert.equal(manifest.scope, '/');
+  assert.equal(manifest.display, 'standalone');
+  assert.equal(webManifest.name, manifest.name);
+  assert.equal(webManifest.short_name, manifest.short_name);
+  assert.equal(webManifest.start_url, manifest.start_url);
+  assert.equal(webManifest.display, manifest.display);
+  assert.ok(manifest.icons.some((icon) => icon.sizes === '192x192'));
+  assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'any'));
+  assert.ok(manifest.icons.some((icon) => icon.sizes === '512x512' && icon.purpose === 'maskable'));
+});
+
 // ---- deployment defaults -----------------------------------------------------
 
 test('trust proxy: explicit value wins; Railway defaults to one hop; local defaults to none', () => {

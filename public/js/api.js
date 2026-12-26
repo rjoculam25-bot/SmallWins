@@ -787,6 +787,11 @@ const Api = (() => {
             date: day.date,
             percentage: day.percentage,
             activity: {
+              tasks: { planned: tasks.length, open: tasks.filter((row) => !row.done).length },
+              body: {
+                planned: workouts.length + meals.length,
+                open: workouts.filter((row) => !row.done).length + meals.filter((row) => !row.eaten).length,
+              },
               planned: tasks.length + workouts.length + meals.length + agenda.length,
               open: [...tasks, ...workouts].filter((row) => !row.done).length
                 + meals.filter((row) => !row.eaten).length

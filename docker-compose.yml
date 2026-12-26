@@ -1,5 +1,3 @@
-version: "3.8"
-
 # Local dev environment for SelfUp.
 #
 # Option A — database plus local app (recommended for offline personal use):
@@ -7,7 +5,8 @@ version: "3.8"
 #   docker compose --profile full up -d --build
 #   (open http://localhost:3000; data persists in the selfup-db-data volume)
 #
-# Option B — just the database for active development:
+# Option B — just the database for active development
+#   (first add `ports: ["127.0.0.1:5432:5432"]` under db):
 #   docker compose up -d db
 #   npm install
 #   cp .env.example .env        # DATABASE_URL already matches this compose file
@@ -22,7 +21,6 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       POSTGRES_DB: selfup
-    
     volumes:
       - selfup-db-data:/var/lib/postgresql/data
     healthcheck:

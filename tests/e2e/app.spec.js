@@ -101,7 +101,7 @@ test('profile picture is saved and visible across every app tab', async ({ page 
   await page.getByRole('button', { name: 'Save as PDF' }).click();
   const pdfPage = await pdfPopupPromise;
   await expect(pdfPage.locator('img')).toHaveAttribute('src', /^data:image\/png;base64,/);
-  await expect(pdfPage.locator('img')).toHaveAttribute('alt', /@avatar_test_/);
+  await expect(pdfPage.locator('img')).toHaveAttribute('alt', /Avatar/);
   await pdfPage.close();
   await page.locator('.as-sheet .sheet-close').click();
   for (const route of ['#/', '#/tasks', '#/money', '#/body', '#/schedule', '#/stats', '#/goals']) {

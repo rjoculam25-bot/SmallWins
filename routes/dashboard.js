@@ -82,6 +82,11 @@ router.get('/strip', async (req, res) => {
       date: d.date,
       percentage: d.percentage,
       activity: {
+        body: d.activity.body,
+        tasks: {
+          planned: d.activity.tasks.planned + (due.get(d.date) || 0),
+          open: d.activity.tasks.open + (due.get(d.date) || 0),
+        },
         planned: d.activity.planned + (due.get(d.date) || 0),
         open: d.activity.open + (due.get(d.date) || 0),
       },

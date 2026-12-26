@@ -1,0 +1,27 @@
+name: Live health
+
+on:
+  schedule:
+    - cron: "*/15 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  health:
+    if: vars.APP_URL != ''
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci --omit=dev
+      - name: Check live health
+        env:
+          APP_URL: ${{ vars.APP_URL }}
+          SMOKE_ATTEMPTS: '3'
+          SMOKE_DELAY_MS: '5000'
+        run: npm run smoke

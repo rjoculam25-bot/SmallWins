@@ -5,27 +5,13 @@ const PageTasks = (() => {
     if (!el.querySelector('.tasks-page')) {
       el.innerHTML = `
         <div class="tasks-page">
-          <div class="date-nav">
-            <button data-nav="-1" type="button" aria-label="Previous day">‹</button>
-            <div class="date-label"></div>
-            <button data-nav="1" type="button" aria-label="Next day">›</button>
-            <button class="btn btn-ghost btn-sm" data-jump-today type="button">Today</button>
-            <label class="sr-only" for="task-date">Choose task date</label>
-            <input id="task-date" type="date" aria-label="Choose task date">
+          <div class="week-host"></div>
+          <div class="schedule-week-controls">
+            <label class="schedule-date-picker">Choose a date<input id="task-date" type="date" aria-label="Choose task date"></label>
           </div>
           <div class="tasks-date-content"></div>
         </div>
       `;
-      el.querySelectorAll('[data-nav]').forEach((button) => {
-        button.addEventListener('click', () => {
-          AppState.date = DateUtil.addDays(AppState.date, Number(button.dataset.nav));
-          render(el);
-        });
-      });
-      el.querySelector('[data-jump-today]').addEventListener('click', () => {
-        AppState.date = DateUtil.today();
-        render(el);
-      });
       el.querySelector('#task-date').addEventListener('change', (event) => {
         if (!event.currentTarget.value) return;
         AppState.date = event.currentTarget.value;
@@ -42,9 +28,11 @@ const PageTasks = (() => {
       Api.get('/recurring').catch(() => []),
     ]);
     if (version !== renderVersion) return;
-    const dateNav = el.querySelector('.date-nav');
-    dateNav.querySelector('.date-label').textContent = DateUtil.label(date);
-    dateNav.querySelector('#task-date').value = date;
+    WeekStrip.attach(el.querySelector('.week-host'), 'tasks', date, 'tasks', (next) => {
+      AppState.date = next;
+      render(el);
+    });
+    el.querySelector('#task-date').value = date;
     const content = el.querySelector('.tasks-date-content');
     content.innerHTML = template(date, tasks, routines, recurring);
     content.classList.remove('date-content-enter');

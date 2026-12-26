@@ -81,11 +81,7 @@ const PageMoney = (() => {
     const catTotal = (summary.categories || []).reduce((sum, c) => sum + Number(c.total || 0), 0) || 1;
 
     return `
-      <div class="date-nav">
-        <button data-nav="-1">‹</button>
-        <div class="date-label">${DateUtil.label(date)}</div>
-        <button data-nav="1">›</button>
-      </div>
+      <div class="week-host"></div>
 
       ${heroHtml}
       <div class="money-cards-host"></div>
@@ -466,11 +462,9 @@ const PageMoney = (() => {
   }
 
   function wire(el, date) {
-    el.querySelectorAll('[data-nav]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        AppState.date = DateUtil.addDays(AppState.date, Number(btn.dataset.nav));
-        render(el);
-      });
+    WeekStrip.attach(el.querySelector('.week-host'), 'money', date, null, (next) => {
+      AppState.date = next;
+      render(el);
     });
 
     el.querySelectorAll('[data-range]').forEach((tab) => {

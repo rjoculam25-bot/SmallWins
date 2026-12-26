@@ -9,9 +9,13 @@
     "migrate": "node scripts/migrate.js",
     "vapid": "node utils/generate-vapid.js",
     "smoke": "node scripts/smoke.js",
+    "verify:live": "node scripts/verify-live-integrations.js",
+    "verify:hosted-backup": "node scripts/verify-hosted-backup.js",
     "verify:restore": "node scripts/verify-restore.js",
     "test": "node --test",
-    "test:e2e": "playwright test"
+    "test:e2e": "node scripts/prepare-e2e.js && playwright test",
+    "audit:security": "npm audit --omit=dev --audit-level=high",
+    "check:release": "npm test && npm run audit:security"
   },
   "engines": {
     "node": ">=22.0.0"

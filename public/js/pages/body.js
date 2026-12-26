@@ -47,11 +47,7 @@ const PageBody = (() => {
     const date = AppState.date;
     const prevTab = el.dataset.renderedTab === activeTab ? (el.querySelector('#body-tab-content') || {}).innerHTML : '';
     el.innerHTML = `
-      <div class="date-nav">
-        <button data-nav="-1">‹</button>
-        <div class="date-label">${DateUtil.label(date)}</div>
-        <button data-nav="1">›</button>
-      </div>
+      <div class="week-host"></div>
       <div class="tabs">
         <div class="tab ${activeTab === 'workouts' ? 'active' : ''}" data-tab="workouts">Workouts</div>
         <div class="tab ${activeTab === 'diet' ? 'active' : ''}" data-tab="diet">Diet &amp; protein</div>
@@ -59,11 +55,9 @@ const PageBody = (() => {
       <div id="body-tab-content">${prevTab || '<div class="skeleton"></div>'}</div>
     `;
 
-    el.querySelectorAll('[data-nav]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        AppState.date = DateUtil.addDays(AppState.date, Number(btn.dataset.nav));
-        render(el);
-      });
+    WeekStrip.attach(el.querySelector('.week-host'), 'body', date, 'body', (next) => {
+      AppState.date = next;
+      render(el);
     });
     el.querySelectorAll('[data-tab]').forEach((tab) => {
       tab.addEventListener('click', () => {

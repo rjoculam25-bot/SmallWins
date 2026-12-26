@@ -113,10 +113,19 @@ async function getRangeSummaries(userId, start, end) {
     });
 
     const open = (rows, done) => (rows || []).filter((row) => !done(row)).length;
+    const count = (...groups) => ({
+      planned: groups.reduce((sum, [map]) => sum + (map[dateStr] || []).length, 0),
+      open: groups.reduce((sum, [map, done]) => sum + open(map[dateStr], done), 0),
+    });
+    const byType = {
+      tasks: count([tasksByDate, (row) => row.done]),
+      body: count([workoutsByDate, (row) => row.done], [dietByDate, (row) => row.eaten]),
+    };
     days.push({
       date: dateStr,
       ...summary,
       activity: {
+        ...byType,
         planned: [tasksByDate, workoutsByDate, dietByDate, scheduleByDate]
           .reduce((sum, map) => sum + (map[dateStr] || []).length, 0),
         open: open(tasksByDate[dateStr], (row) => row.done)

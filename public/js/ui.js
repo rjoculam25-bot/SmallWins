@@ -370,15 +370,15 @@ const UI = (() => {
     button.addEventListener('click', async () => {
       const routineId = el.querySelector(`#${selectId}`)?.value;
       if (!routineId) {
-        alert('Choose a saved routine first.');
+        UI.alert('Choose a saved routine first.');
         return;
       }
       const weekdays = Array.from(el.querySelectorAll('[data-plan-weekday]:checked'), (input) => Number(input.value));
       if (!weekdays.length) {
-        alert('Choose at least one day for this routine.');
+        UI.alert('Choose at least one day for this routine.');
         return;
       }
-      if (!await confirm('Add this routine to the selected days? Existing matching entries will be kept.')) return;
+      if (!await UI.confirm('Add this routine to the selected days? Existing matching entries will be kept.')) return;
       button.disabled = true;
       button.textContent = 'Planning…';
       try {
@@ -397,7 +397,7 @@ const UI = (() => {
           { kind: 'win' });
         await refresh();
       } catch (error) {
-        alert(error.message);
+        UI.alert(error.message);
         button.disabled = false;
         button.textContent = 'Plan selected days';
       }

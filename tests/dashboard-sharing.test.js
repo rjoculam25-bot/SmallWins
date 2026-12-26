@@ -60,7 +60,7 @@ test('share card uses Small Wins branding, developer credit, and clear no-score 
   }), '2026-11-10');
   assert.equal(growing.rating, 'Growing');
   assert.equal(scored.date, 'Tuesday, November 10');
-  assert.equal(scored.username, '@alex_1');
+  assert.equal(scored.username, 'alex_1');
   assert.equal(scored.avatar, 'data:image/jpeg;base64,ZmFrZQ==');
   assert.equal(scored.developer, 'Developed by Your Trusted Guy');
   assert.equal(scored.invitation, 'Want to make progress too? Start with Small Wins.');
@@ -82,10 +82,9 @@ test('share card uses Small Wins branding, developer credit, and clear no-score 
 
 test('caption accurately describes the selected day and keeps private details out', () => {
   const caption = buildShareMessage(dashboardData(), '2026-11-10');
-  assert.match(caption, /Today: My Small Wins score: 82\.5% \(Great\)\./);
+  assert.match(caption, /Today: 82\.5% done/);
   assert.match(caption, /1\/2 tasks · 1\/1 workouts · 2\/3 meals · 1\/2 agenda/);
-  assert.match(caption, /Want to make progress too\? Start with Small Wins\./);
-  assert.match(caption, /#SmallWins #DailyProgress/);
+  assert.match(caption, /#SmallWins/);
   assert.doesNotMatch(caption, /Private task|9876|budget/i);
 });
 
@@ -99,7 +98,7 @@ test('share caption identifies the account name and selected weekday', () => {
   assert.match(caption, /Wednesday, November 11/);
   assert.match(caption, /1\/1 tasks/);
   assert.doesNotMatch(caption, /workouts|meals|agenda/i);
-  assert.match(caption, /— Alex Rivera\./);
+  assert.match(caption, /— Alex/);
 });
 
 test('no-plan caption does not claim a score or completed day', () => {
@@ -110,8 +109,7 @@ test('no-plan caption does not claim a score or completed day', () => {
     diet: [],
     schedule: [],
   }), '2026-11-11');
-  assert.match(caption, /Wednesday, November 11: A fresh start is still progress\. — Small Wins member\./);
-  assert.match(caption, /Want to make progress too\? Start with Small Wins\./);
+  assert.match(caption, /Wednesday, November 11: a fresh start\n— Small Wins member/);
   assert.doesNotMatch(caption, /completed|NaN|%/i);
 });
 
@@ -119,7 +117,7 @@ test('card shows a streak only for today and only when it is a real streak of 2+
   assert.equal(buildAchievementCardContent(dashboardData({ streak: 12 }), '2026-11-10', 'Alex').streak, 12);
   assert.equal(buildAchievementCardContent(dashboardData({ streak: 1 }), '2026-11-10', 'Alex').streak, null);
   assert.equal(buildAchievementCardContent(dashboardData({ streak: 12 }), '2026-11-09', 'Alex').streak, null);
-  assert.match(buildShareMessage(dashboardData({ streak: 12 }), '2026-11-10', 'Alex'), /12-day streak\./);
+  assert.match(buildShareMessage(dashboardData({ streak: 12 }), '2026-11-10', 'Alex'), /12-day streak/);
   assert.doesNotMatch(buildShareMessage(dashboardData({ streak: 12 }), '2026-11-09', 'Alex'), /streak/);
 });
 
@@ -147,6 +145,38 @@ test('hook line is deterministic per day and matches how the day actually went',
 
 test('share link carries the member referral tag and caption includes it', () => {
   const link = 'https://app.example.com/?ref=alex_1';
-  assert.match(buildShareMessage(dashboardData(), '2026-11-10', 'Alex', { link }), /Try it: https:\/\/app\.example\.com\/\?ref=alex_1/);
+  assert.ok(buildShareMessage(dashboardData(), '2026-11-10', 'Alex', { link }).includes(link));
   assert.doesNotMatch(buildShareMessage(dashboardData(), '2026-11-10', 'Alex', { link }), /Private task|9876/);
+});
+
+test('the card never shows an email address as the name', () => {
+  assert.equal(buildAchievementCardContent(dashboardData(), '2026-11-10', 'alex@example.com').username, 'Small Wins member');
+});
+
+test('the card and caption use only the first name', () => {
+  const card = buildAchievementCardContent(dashboardData(), '2026-11-10', 'Alex Rivera');
+  assert.equal(card.username, 'Alex');
+  assert.match(buildShareMessage(dashboardData(), '2026-11-10', 'Alex Rivera'), /— Alex/);
+  assert.doesNotMatch(buildShareMessage(dashboardData(), '2026-11-10', 'Alex Rivera'), /Rivera/);
+});
+
+test('the card includes honest achievement and seven-day facts', () => {
+  const past = [
+    { date: '2026-11-04', percentage: 60 },
+    { date: '2026-11-05', percentage: 70 },
+    { date: '2026-11-06', percentage: 80 },
+  ];
+  const card = buildAchievementCardContent(
+    dashboardData({ streak: 12 }),
+    '2026-11-10',
+    'Alex Rivera',
+    { past, totals: { level: 4, milestones: [{ label: '12-day streak' }] } }
+  );
+  assert.equal(card.sevenDayAverage, 70);
+  assert.equal(card.level, 4);
+  assert.equal(card.latestMilestone, '12-day streak');
+  assert.equal(card.strongest, 'Workouts');
+  assert.match(card.achievement, /wins logged/);
+  assert.match(card.achievement, /Level 4/);
+  assert.match(card.achievement, /12-day streak/);
 });

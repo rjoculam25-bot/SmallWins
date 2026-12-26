@@ -228,3 +228,9 @@ body[data-page] { --accent-soft: color-mix(in srgb, var(--accent) 13%, var(--sur
 .wk-day i.done::before { content: '✓'; color: var(--excellent); }
 .wk-day.sel i::before { box-shadow: none; }
 .wk-day.sel i.done::before { color: inherit; }
+
+a.btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.desktop-sidebar .sidebar-settings { flex: 0 0 auto; }
+.fab { width: 48px; height: 48px; }
+.content { padding-bottom: 170px; }
+.share-caption { white-space: pre-line; }
