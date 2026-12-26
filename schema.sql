@@ -19,6 +19,7 @@ CREATE TABLE IF NOT EXISTS tasks (
   period      TEXT NOT NULL CHECK (period IN ('AM','PM')),
   title       TEXT NOT NULL,
   area        TEXT NOT NULL DEFAULT 'personal',
+  scheduled_time TIME,
   done        BOOLEAN NOT NULL DEFAULT false,
   points      INTEGER NOT NULL DEFAULT 10,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
@@ -312,6 +313,7 @@ CREATE TABLE IF NOT EXISTS recurring_tasks (
   period      TEXT NOT NULL CHECK (period IN ('AM','PM')),
   area        TEXT NOT NULL DEFAULT 'personal',
   points      INTEGER NOT NULL DEFAULT 10,
+  scheduled_time TIME,
   weekdays    INTEGER[] NOT NULL DEFAULT '{0,1,2,3,4,5,6}',  -- 0 = Sunday
   start_date  DATE NOT NULL DEFAULT CURRENT_DATE,
   created_at  TIMESTAMPTZ NOT NULL DEFAULT now()
