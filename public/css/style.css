@@ -48,6 +48,73 @@ body {
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
 }
+
+/* Opening splash: a brief brand focus that dissolves into the app. */
+.launch-splash-active { overflow: hidden; }
+.launch-splash-active #app { opacity: 0; }
+.launch-splash {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(circle at 50% 48%, rgba(232, 181, 77, 0.14), transparent 24rem),
+    var(--bg);
+  animation: launch-background-out 620ms cubic-bezier(.4, 0, .2, 1) 2350ms both;
+}
+.launch-splash-inner {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  opacity: 0;
+  filter: blur(8px);
+  transform: scale(.96);
+  animation: launch-focus-in 900ms cubic-bezier(.2, .75, .25, 1) 120ms both,
+             launch-focus-out 950ms cubic-bezier(.4, 0, .2, 1) 2050ms forwards;
+}
+.launch-splash-mark {
+  display: grid;
+  width: 68px;
+  height: 68px;
+  place-items: center;
+  border: 1px solid rgba(232, 181, 77, .62);
+  border-radius: 22px;
+  background: rgba(232, 181, 77, .10);
+  color: var(--tasks);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -.04em;
+  box-shadow: 0 18px 50px rgba(232, 181, 77, .12);
+}
+.launch-splash-name {
+  color: var(--text);
+  font-family: var(--font-head);
+  font-size: clamp(28px, 7vw, 52px);
+  font-weight: 800;
+  letter-spacing: .11em;
+  line-height: 1;
+}
+#app.launch-revealing {
+  animation: launch-app-in 760ms cubic-bezier(.2, .75, .25, 1) both;
+}
+@keyframes launch-focus-in {
+  0% { opacity: 0; filter: blur(12px); transform: scale(.94); }
+  65% { opacity: 1; filter: blur(.5px); transform: scale(1); }
+  100% { opacity: 1; filter: blur(0); transform: scale(1); }
+}
+@keyframes launch-focus-out {
+  0% { opacity: 1; filter: blur(0); transform: scale(1); }
+  100% { opacity: 0; filter: blur(10px); transform: scale(1.035); }
+}
+@keyframes launch-background-out {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+@keyframes launch-app-in {
+  0% { opacity: 0; transform: translateY(10px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
 h1, h2, h3, .num-display { font-family: var(--font-head); }
 .hidden, [hidden] { display: none !important; }
 a { color: inherit; }
@@ -1332,6 +1399,10 @@ input, select, textarea { min-height: 44px; }
 
 @media (prefers-reduced-motion: reduce) {
   .mobile-nav-option:focus-within { outline-offset: 1px; }
+  .launch-splash-inner,
+  .launch-splash,
+  #app.launch-revealing { animation: none; }
+  .launch-splash-inner { opacity: 1; filter: none; transform: none; }
 }
 
 /* ---------- Card-first screens and step-by-step pop-ups ---------- */

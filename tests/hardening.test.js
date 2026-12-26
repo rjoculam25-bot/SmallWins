@@ -137,6 +137,21 @@ test('frontend dialogs use the shared UI layer instead of native browser dialogs
   }
 });
 
+test('the opening splash dissolves into the app and respects reduced motion', () => {
+  const publicDir = path.join(__dirname, '..', 'public');
+  const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');
+  const css = fs.readFileSync(path.join(publicDir, 'css', 'style.css'), 'utf8');
+  const splash = fs.readFileSync(path.join(publicDir, 'js', 'splash.js'), 'utf8');
+
+  assert.match(html, /class="launch-splash"/);
+  assert.match(html, /SMALL WINS/);
+  assert.match(html, /src="\/js\/splash\.js"/);
+  assert.match(css, /launch-focus-out/);
+  assert.match(css, /prefers-reduced-motion:\s*reduce/);
+  assert.match(splash, /sessionStorage/);
+  assert.match(splash, /launch-revealing/);
+});
+
 test('the app exposes a consistent installable PWA manifest', () => {
   const publicDir = path.join(__dirname, '..', 'public');
   const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');

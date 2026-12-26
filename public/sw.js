@@ -1,12 +1,12 @@
 // Offline app shell + background-sync wake-up for Small Wins.
 // Private API data lives in IndexedDB (see api.js); this worker only caches app files.
 
-const CACHE = 'selfup-v46';
+const CACHE = 'selfup-v47';
 const SHELL = ['/', '/index.html', '/manifest.json', '/manifest.webmanifest', '/privacy.html',
   '/css/style.css', '/css/theme.css', '/js/icons.js', '/js/polish.js', '/fonts/source-sans-3-latin-400-normal.woff2', '/fonts/source-sans-3-latin-ext-400-normal.woff2', '/fonts/source-sans-3-latin-600-normal.woff2', '/fonts/source-sans-3-latin-ext-600-normal.woff2', '/fonts/source-sans-3-latin-700-normal.woff2', '/fonts/source-sans-3-latin-ext-700-normal.woff2', '/fonts/source-serif-4-latin-600-normal.woff2', '/fonts/source-serif-4-latin-ext-600-normal.woff2', '/fonts/source-serif-4-latin-700-normal.woff2', '/fonts/source-serif-4-latin-ext-700-normal.woff2', '/vendor/chart.umd.js',
   '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-192.png', '/icons/maskable-512.png',
   '/icons/apple-touch-icon.png',
-  '/js/theme-init.js', '/js/api.js', '/js/ui.js', '/js/push.js', '/js/install.js', '/js/backup-crypto.js', '/js/cards.js', '/js/app.js', '/js/ical-import.js',
+  '/js/theme-init.js', '/js/api.js', '/js/splash.js', '/js/ui.js', '/js/push.js', '/js/install.js', '/js/backup-crypto.js', '/js/cards.js', '/js/app.js', '/js/ical-import.js',
   '/js/week-strip.js', '/js/pages/dashboard.js', '/js/pages/tasks.js', '/js/pages/money.js', '/js/pages/body.js',
   '/js/pages/schedule.js', '/js/pages/stats.js', '/js/pages/goals.js', '/js/pages/settings.js'];
 
