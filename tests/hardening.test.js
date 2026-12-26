@@ -167,6 +167,14 @@ test('Settings offers explicit offline-copy preparation and app installation con
   assert.match(settings, /Install\.canInstall|Install\.isStandalone/);
 });
 
+test('the app manifest supports installed standalone and fallback display modes', () => {
+  const publicDir = path.join(__dirname, '..', 'public');
+  const manifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'manifest.json'), 'utf8'));
+  const webManifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'manifest.webmanifest'), 'utf8'));
+  assert.deepEqual(manifest.display_override, ['standalone', 'minimal-ui', 'browser']);
+  assert.deepEqual(webManifest.display_override, manifest.display_override);
+});
+
 test('the app exposes a consistent installable PWA manifest', () => {
   const publicDir = path.join(__dirname, '..', 'public');
   const html = fs.readFileSync(path.join(publicDir, 'index.html'), 'utf8');

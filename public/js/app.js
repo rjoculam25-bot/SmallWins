@@ -479,6 +479,12 @@ function enterApp() {
       renderProfileAvatar(profile);
     }).catch((error) => console.warn('Could not refresh the account profile:', error));
   }
+  // Every logged-in PWA launch prepares a complete account copy as soon as connection
+  // is available, so users do not have to find the Settings page before using offline.
+  if (navigator.onLine) {
+    Api.refreshLocalCopy({ maxAgeMs: 300000 })
+      .catch((error) => UI.toast(`Could not prepare the offline copy: ${error.message}`));
+  }
   Api.flushQueue()
     .catch((error) => UI.toast(`Could not sync offline changes: ${error.message}`))
     .then(() => Api.refreshLocalCopy())
