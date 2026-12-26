@@ -197,6 +197,26 @@ test('profile picture changes propagate to the app header', () => {
   assert.match(app, /renderProfileAvatar/);
 });
 
+test('session revocation and PWA update prompts are present', () => {
+  const auth = fs.readFileSync(path.join(__dirname, '..', 'routes', 'auth.js'), 'utf8');
+  const settings = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'settings.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'app.js'), 'utf8');
+  assert.match(auth, /logout-other-sessions/);
+  assert.match(auth, /token_version = token_version \+ 1/);
+  assert.match(settings, /logout-other-sessions/);
+  assert.match(app, /A new Small Wins update is ready/);
+  assert.match(app, /updatefound/);
+});
+
+test('task timeline and drag rescheduling are available', () => {
+  const tasks = fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'pages', 'tasks.js'), 'utf8');
+  assert.match(tasks, /timelinePanel/);
+  assert.match(tasks, /Today's timeline/);
+  assert.match(tasks, /dragstart/);
+  assert.match(tasks, /text\/selfup-task-id/);
+  assert.match(tasks, /task_date/);
+});
+
 test('the app manifest supports installed standalone and fallback display modes', () => {
   const publicDir = path.join(__dirname, '..', 'public');
   const manifest = JSON.parse(fs.readFileSync(path.join(publicDir, 'manifest.json'), 'utf8'));

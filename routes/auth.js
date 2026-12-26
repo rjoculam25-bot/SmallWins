@@ -99,10 +99,16 @@ router.post('/login', async (req, res) => {
       [email.trim().toLowerCase()]
     );
     const user = result.rows[0];
-    if (!user) return res.status(401).json({ error: 'Incorrect email or password.' });
+    if (!user) {
+      await recordAccountAudit(req, 'login_failed');
+      return res.status(401).json({ error: 'Incorrect email or password.' });
+    }
 
     const ok = await bcrypt.compare(password, user.password_hash);
-    if (!ok) return res.status(401).json({ error: 'Incorrect email or password.' });
+    if (!ok) {
+      await recordAccountAudit({ ...req, userId: user.id }, 'login_failed');
+      return res.status(401).json({ error: 'Incorrect email or password.' });
+    }
 
     await recordAccountAudit({ ...req, userId: user.id }, 'account_login');
     res.json({ token: makeToken(user), user: {
@@ -301,6 +307,23 @@ router.post('/change-password', requireAuth, async (req, res) => {
     email: updated.rows[0].email,
     avatar: updated.rows[0].avatar_data,
   } });
+});
+
+router.post('/logout-other-sessions', requireAuth, async (req, res) => {
+  const updated = await pool.query(
+    `UPDATE users SET token_version = token_version + 1
+     WHERE id=$1
+     RETURNING id,name,username,email,token_version,avatar_data`,
+    [req.userId]
+  );
+  if (!updated.rows.length) return res.status(404).json({ error: 'Account not found.' });
+  await recordAccountAudit(req, 'sessions_revoked');
+  const user = updated.rows[0];
+  res.json({
+    ok: true,
+    token: makeToken(user),
+    user: { id: user.id, name: user.name, username: user.username, email: user.email, avatar: user.avatar_data },
+  });
 });
 
 router.post('/delete-account', requireAuth, async (req, res) => {

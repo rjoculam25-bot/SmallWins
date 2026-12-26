@@ -1,16 +1,17 @@
 const PageSettings = (() => {
   async function render(el) {
-    const [{ settings, deviceCount, pushConfigured }, totals, scoring, profile, sampleData] = await Promise.all([
+    const [{ settings, deviceCount, pushConfigured }, totals, scoring, profile, sampleData, audit] = await Promise.all([
       Api.get('/notifications/settings'),
       Api.get('/dashboard/totals'),
       Api.get('/preferences/scoring'),
       Api.get('/auth/me'),
       Api.get('/sample-data'),
+      Api.get('/auth/audit-log').catch(() => ({ events: [] })),
     ]);
     const session = Api.getUser();
     Api.setSession(Api.getToken(), { ...session, ...profile });
     if (window.renderProfileAvatar) window.renderProfileAvatar(profile);
-    el.innerHTML = template(settings, deviceCount, pushConfigured, totals, scoring, profile, sampleData);
+    el.innerHTML = template(settings, deviceCount, pushConfigured, totals, scoring, profile, sampleData, audit.events || []);
     wire(el, settings);
   }
 
@@ -32,7 +33,7 @@ const PageSettings = (() => {
     return zones.map((z) => `<option value="${z}" ${z === current ? 'selected' : ''}>${z.replace('_', ' ')}</option>`).join('');
   }
 
-  function template(s, deviceCount, pushConfigured, totals, scoring, profile, sampleData) {
+  function template(s, deviceCount, pushConfigured, totals, scoring, profile, sampleData, auditEvents = []) {
     const isSubscribed = deviceCount > 0;
     const perm = typeof Push !== 'undefined' ? Push.permission() : 'unsupported';
     const scoringAreas = [
@@ -384,6 +385,19 @@ const PageSettings = (() => {
         <p class="rating-sub" style="margin:8px 0 0">When disabled, the dashboard keeps your progress private and hides sharing actions.</p>
       </div>
 
+      <div class="panel" data-settings="security">
+        <div class="section-label">Security activity</div>
+        <p class="meta">Recent private account events.</p>
+        ${auditEvents.length ? auditEvents.slice(0, 8).map((event) => `
+          <div class="list-item">
+            <div class="grow">
+              <div class="title">${escapeHtml(event.action.replaceAll('_', ' '))}</div>
+              <div class="meta">${escapeHtml(new Date(event.created_at).toLocaleString())}</div>
+            </div>
+          </div>`).join('') : '<p class="rating-sub">No recent account activity.</p>'}
+        <button type="button" class="btn btn-ghost btn-block" id="logout-other-sessions">Log out other devices</button>
+      </div>
+
       <div class="panel card-source">
         <button class="btn btn-ghost btn-block" id="settings-logout" type="button">Log out</button>
       </div>
@@ -573,6 +587,18 @@ const PageSettings = (() => {
         setTimeout(() => { savedEl.textContent = ''; }, 2500);
       } catch (err) {
         savedEl.textContent = err.message;
+      }
+    });
+
+    el.querySelector('#logout-other-sessions')?.addEventListener('click', async () => {
+      if (!await UI.confirm('Log out every other device and browser? This device will stay signed in.')) return;
+      try {
+        const result = await Api.post('/auth/logout-other-sessions', {});
+        Api.setSession(result.token, result.user);
+        UI.toast('Other devices have been logged out.', { kind: 'win' });
+        render(el);
+      } catch (error) {
+        UI.alert(error.message);
       }
     });
 

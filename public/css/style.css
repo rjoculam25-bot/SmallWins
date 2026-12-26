@@ -1359,6 +1359,20 @@ html.theme-anim, html.theme-anim *, html.theme-anim *::before, html.theme-anim *
 .reflection-prompt .row { margin-top: 12px; flex-wrap: wrap; }
 .agenda-item.is-dragging { opacity: .55; cursor: grabbing; }
 .wk-day.is-drag-target { outline: 3px solid var(--tasks); outline-offset: -3px; background: color-mix(in srgb, var(--tasks) 12%, var(--surface)); }
+.list-item.is-dragging { opacity: .55; cursor: grabbing; }
+.timeline-panel { margin-bottom: 14px; }
+.timeline-row {
+  display: grid;
+  grid-template-columns: 78px 68px 1fr;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  border-top: 1px solid var(--border);
+}
+.timeline-row:first-of-type { border-top: 0; }
+.timeline-row strong { color: var(--tasks); font-size: 13px; }
+.timeline-row span { color: var(--text-muted); font-size: 12px; }
+.timeline-row.done div { text-decoration: line-through; color: var(--text-muted); }
 
 /* Items saved offline that have not synced yet */
 .list-item.is-pending { opacity: 0.85; }

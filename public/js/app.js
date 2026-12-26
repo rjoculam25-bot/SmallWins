@@ -588,9 +588,21 @@ window.addEventListener('hashchange', () => {
 // ---------------- Boot ----------------
 (function boot() {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('/sw.js').catch((error) => {
-      console.warn('Service worker registration failed:', error);
-    });
+    navigator.serviceWorker.register('/sw.js')
+      .then((registration) => {
+        registration.addEventListener('updatefound', () => {
+          const worker = registration.installing;
+          if (!worker) return;
+          worker.addEventListener('statechange', async () => {
+            if (worker.state !== 'installed' || !navigator.serviceWorker.controller) return;
+            if (await UI.confirm('A new Small Wins update is ready. Refresh now?')) {
+              worker.postMessage({ type: 'skip-waiting' });
+              navigator.serviceWorker.addEventListener('controllerchange', () => window.location.reload(), { once: true });
+            }
+          });
+        });
+      })
+      .catch((error) => console.warn('Service worker registration failed:', error));
   }
   if (typeof Install !== 'undefined') Install.init();
   UI.movePill();

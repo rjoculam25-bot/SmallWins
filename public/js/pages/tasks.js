@@ -23,9 +23,10 @@ const PageTasks = (() => {
     const version = ++renderVersion;
     // Tasks first: the server generates any due recurring tasks while answering this call.
     const tasks = await Api.get(`/tasks?date=${date}`);
-    const [routines, recurring] = await Promise.all([
+    const [routines, recurring, schedule] = await Promise.all([
       Api.get('/templates?kind=tasks'),
       Api.get('/recurring').catch(() => []),
+      Api.get(`/schedule?date=${date}`).catch(() => []),
     ]);
     if (version !== renderVersion) return;
     WeekStrip.attach(el.querySelector('.week-host'), 'tasks', date, 'tasks', (next) => {
@@ -34,13 +35,13 @@ const PageTasks = (() => {
     });
     el.querySelector('#task-date').value = date;
     const content = el.querySelector('.tasks-date-content');
-    content.innerHTML = template(date, tasks, routines, recurring);
+    content.innerHTML = template(date, tasks, routines, recurring, schedule);
     content.classList.remove('date-content-enter');
     requestAnimationFrame(() => content.classList.add('date-content-enter'));
     wire(content, date, tasks, routines, el);
   }
 
-  function template(date, tasks, routines, recurring = []) {
+  function template(date, tasks, routines, recurring = [], schedule = []) {
     const am = tasks.filter((t) => t.period === 'AM');
     const pm = tasks.filter((t) => t.period === 'PM');
     const done = tasks.filter((t) => t.done).length;
@@ -97,6 +98,7 @@ const PageTasks = (() => {
       </div>
 
       ${recurringPanel(recurring)}
+      ${timelinePanel(tasks, schedule)}
       ${!tasks.length && date >= DateUtil.today() ? `<button class="btn btn-ghost btn-block" id="copy-yesterday" type="button" style="margin-bottom:14px">Copy yesterday's tasks</button>` : ''}
       ${!tasks.length ? '<p class="empty-state day-empty">Nothing planned yet. Pick a card to add your first task.</p>' : ''}
       ${periodPanel('AM', 'Morning focus', am, 'var(--tasks)', taskSuggestions, isTaskPeriodAvailable(date, 'AM'))}
@@ -139,6 +141,34 @@ const PageTasks = (() => {
     const [h, m] = String(value).slice(0, 5).split(':').map(Number);
     const suffix = h >= 12 ? 'PM' : 'AM';
     return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${suffix}`;
+  }
+
+  function timelinePanel(tasks, schedule) {
+    const items = [
+      ...tasks.filter((task) => task.scheduled_time).map((task) => ({
+        time: task.scheduled_time,
+        title: task.title,
+        kind: 'Task',
+        done: task.done,
+      })),
+      ...schedule.filter((item) => item.start_time).map((item) => ({
+        time: String(item.start_time).slice(0, 5),
+        title: item.title,
+        kind: 'Agenda',
+        done: item.status === 'done' || item.status === 'overtime',
+      })),
+    ].sort((a, b) => a.time.localeCompare(b.time));
+    if (!items.length) return '';
+    return `
+      <div class="panel timeline-panel">
+        <div class="panel-title"><h3>Today's timeline</h3><span class="count">${items.length} timed</span></div>
+        ${items.map((item) => `
+          <div class="timeline-row ${item.done ? 'done' : ''}">
+            <strong>${escapeHtml(formatTaskTime(item.time))}</strong>
+            <span>${escapeHtml(item.kind)}</span>
+            <div>${escapeHtml(item.title)}</div>
+          </div>`).join('')}
+      </div>`;
   }
 
   function periodPanel(period, title, list, accent, suggestions, available = true) {
@@ -192,7 +222,7 @@ const PageTasks = (() => {
   function taskRow(t) {
     const scheduled = t.scheduled_time ? formatTaskTime(t.scheduled_time) : 'Any time';
     return `
-      <div class="list-item ${t.done ? 'done' : ''}" data-id="${t.id}">
+      <div class="list-item ${t.done ? 'done' : ''}" draggable="true" data-task-id="${t.id}" data-id="${t.id}" data-task-date="${t.task_date}">
         <div class="checkbox ${t.done ? 'checked' : ''}" data-toggle="${t.id}" data-done="${t.done}">
           ${t.done ? '<svg viewBox="0 0 16 16" fill="none"><path d="M3 8.5l3 3 7-7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>' : ''}
         </div>
@@ -207,6 +237,38 @@ const PageTasks = (() => {
   }
 
   function wire(el, date, tasks, routines, root) {
+    el.querySelectorAll('[data-task-id]').forEach((row) => {
+      row.addEventListener('dragstart', (event) => {
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData('text/selfup-task-id', row.dataset.taskId);
+        row.classList.add('is-dragging');
+      });
+      row.addEventListener('dragend', () => row.classList.remove('is-dragging'));
+    });
+    el.querySelectorAll('.wk-day[data-date]').forEach((day) => {
+      day.addEventListener('dragover', (event) => {
+        if (day.dataset.date < DateUtil.today()) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'move';
+        day.classList.add('is-drag-target');
+      });
+      day.addEventListener('dragleave', () => day.classList.remove('is-drag-target'));
+      day.addEventListener('drop', async (event) => {
+        event.preventDefault();
+        day.classList.remove('is-drag-target');
+        if (day.dataset.date < DateUtil.today()) return;
+        const id = event.dataTransfer.getData('text/selfup-task-id');
+        if (!id) return;
+        try {
+          await Api.patch(`/tasks/${encodeURIComponent(id)}`, { task_date: day.dataset.date });
+          UI.toast(`Task moved to ${DateUtil.label(day.dataset.date)}.`, { kind: 'win' });
+          AppState.date = day.dataset.date;
+          render(root);
+        } catch (error) {
+          UI.alert(error.message);
+        }
+      });
+    });
     const saveRoutine = el.querySelector('#save-task-routine');
     if (saveRoutine) {
       saveRoutine.addEventListener('click', async () => {
